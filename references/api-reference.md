@@ -1201,12 +1201,19 @@ Response:
 
 `GET /videos/{id}/shots`
 
-Lists the pictures and clips the video pipeline made for a video that has finished generating (a narrated video or an Audio to Visuals video made from your own recording), in timeline order, numbered as the editor numbers them: each shot's number, itemId, start and end seconds, the line spoken over it, whether it can be redone with faceless_redo_shot and its redo price in credits, and the status of its latest redo (idle, processing, done or failed, with refunded when a failed redo gave its credits back). Use it to find the shot to replace, and after faceless_redo_shot to see when the new one is in. Also returns the video's current cover (cover.url, the thumbnail it posts with, and who chose it); faceless_set_cover changes it. Free.
+Lists the pictures and clips the video pipeline made for a video that has finished generating (a narrated video or an Audio to Visuals video made from your own recording), in timeline order, numbered as the editor numbers them: each shot's number, itemId, start and end seconds, the line spoken over it, whether it can be redone with faceless_redo_shot and its redo price in credits, and the status of its latest redo (idle, processing, done or failed, with refunded when a failed redo gave its credits back). Each shot on the page asked for also has a preview, so you can look at the pictures before anyone watches the video: previewUrl is the picture itself, or for a clip one frame from the middle of the part the video plays (taken once and kept), and thumbUrl a copy at most 512 px on its long side. Over MCP the thumbnails also come back as images you can see, each captioned with its shot number, times and line. Previews come 24 shots a page (previews.nextPage; page picks one); previews: false leaves them out, for a quick poll of a redo's status (while a redo is processing they are left out unless previews: true is passed). Use it to check the pictures, find the shot to replace, and after faceless_redo_shot to see when the new one is in. Also returns the video's current cover (cover.url, the thumbnail it posts with, and who chose it); faceless_set_cover changes it. Free.
 
 - Scopes: `videos:read`
 - Credits: none
 - CLI: `faceless videos shots`
 - MCP tool: `faceless_list_shots`
+
+Query parameters:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `previews` | boolean | no | false leaves the shot previews out (a faster call, e.g. to poll a redo). Default true |
+| `page` | integer | no | Which 24 shots get previews: page 1 is shots 1 to 24. Default 1 |
 
 Example:
 
@@ -1245,7 +1252,10 @@ Response:
         },
         "redoStatus": {
           "status": "idle"
-        }
+        },
+        "previewUrl": "https://faceless-so.s3.amazonaws.com/qc/shots/665f1b2a9c31a2b3c4d5e801/6c1f0a9b2d3e4f5a6b7c-p.jpg",
+        "thumbUrl": "https://faceless-so.s3.amazonaws.com/qc/shots/665f1b2a9c31a2b3c4d5e801/6c1f0a9b2d3e4f5a6b7c-t.jpg",
+        "posterAtSeconds": 1.13
       },
       {
         "shot": 2,
@@ -1266,9 +1276,18 @@ Response:
           "refunded": false,
           "redraw": false,
           "updatedAt": "2026-11-27T10:00:00.000Z"
-        }
+        },
+        "previewUrl": "https://faceless-so.s3.amazonaws.com/storyboard/665f1b2a9c31a2b3c4d5e801/r4mz.png",
+        "thumbUrl": "https://faceless-so.s3.amazonaws.com/qc/shots/665f1b2a9c31a2b3c4d5e801/0d9e8f7a6b5c4d3e2f1a-t.jpg"
       }
-    ]
+    ],
+    "previews": {
+      "page": 1,
+      "pages": 1,
+      "perPage": 24,
+      "shots": "1-2",
+      "nextPage": null
+    }
   }
 }
 ```
@@ -1277,7 +1296,7 @@ Response:
 
 `POST /videos/{id}/shots`
 
-Makes ONE picture or clip of a finished video again and swaps it in at the same place and timing, the editor's "Redo this shot": the same generator and the video's art direction, your team's picture rule (faceless_update_video_defaults pictureRule) and the video's never-show list, checked like the first take. Name the shot by shot (its number in faceless_list_shots), at (a time in seconds on the video) or itemId, and say what to change in note ("show a man from behind instead of a woman"; the note wins over the old picture's description). matchShot (a shot number) draws it to match the look of that shot; redraw: true redraws a Motion clip's opening picture first. Costs the editor's redo price, shown per shot by faceless_list_shots: 2 credits for a picture (a Storyboard still; a Storyboard animated clip comes back as a still) or a Stock Footage clip, a Motion clip its billed seconds (4 to 15) at its tier's per-second rate (+2 with redraw). A redo that fails gives its credits back. It takes a minute or two (a Motion clip up to ten): poll faceless_list_shots until the shot's redoStatus is done, then POST /videos/{id}/render (faceless_render_video) for the new MP4.
+Makes ONE picture or clip of a finished video again and swaps it in at the same place and timing, the editor's "Redo this shot": the same generator and the video's art direction, your team's picture rule (faceless_update_video_defaults pictureRule) and the video's never-show list, checked like the first take. Name the shot by shot (its number in faceless_list_shots), at (a time in seconds on the video) or itemId, and say what to change in note ("show a man from behind instead of a woman"; the note wins over the old picture's description). matchShot (a shot number) draws it to match the look of that shot; redraw: true redraws a Motion clip's opening picture first. Costs the editor's redo price, shown per shot by faceless_list_shots: 2 credits for a picture (a Storyboard still; a Storyboard animated clip comes back as a still) or a Stock Footage clip, a Motion clip its billed seconds (4 to 15) at its tier's per-second rate (+2 with redraw). A redo that fails gives its credits back. It takes a minute or two (a Motion clip up to ten): poll faceless_list_shots with previews: false until the shot's redoStatus is done, then POST /videos/{id}/render (faceless_render_video) for the new MP4.
 
 - Scopes: `videos:write`
 - Credits: the editor's redo price: 2 credits for a picture or a Stock Footage clip; a Motion clip its billed seconds (4 to 15) at its tier's per-second rate (+2 to redraw its opening picture). Refunded when the redo fails
@@ -1317,7 +1336,7 @@ Response:
     "status": "processing",
     "kind": "image",
     "credits": 2,
-    "message": "Redoing. Poll GET /videos/{id}/shots (faceless_list_shots) until this shot's redoStatus is done (a failure refunds the credits), then POST /videos/{id}/render (faceless_render_video) for the new MP4."
+    "message": "Redoing. Poll GET /videos/{id}/shots?previews=false (faceless_list_shots with previews: false) until this shot's redoStatus is done (a failure refunds the credits), then POST /videos/{id}/render (faceless_render_video) for the new MP4."
   }
 }
 ```
@@ -1377,6 +1396,237 @@ Response:
     },
     "renderNeeded": true,
     "message": "Cleaned. Every cut, caption and picture stays where it was. Call POST /videos/{id}/render (faceless_render_video) for the new MP4."
+  }
+}
+```
+
+### See frames of a video's render
+
+`GET /videos/{id}/frames`
+
+Frames from the video's current render (its MP4, captions and all, exactly as it plays; each frame is the first at or after its time), so you can check what it looks like before anyone watches it: one every `every` seconds (default 1) from `from` to `to` (seconds; default the whole video), each kept at its own URL (frames[].url, 540 x 960 for a 9:16 video) and laid out in labelled contact sheets of 12 (3 across, 4 down, left to right, top to bottom, the time burned in at each frame's top left; sheets[].url). Over MCP the contact sheets also come back as images you can see. One call returns up to 60 frames (5 sheets); a longer range answers next.from, where to ask again. Frames are kept per render, so asking for the same range again is instant. A video with no render, or one changed since its last render, answers 409: POST /videos/{id}/render (faceless_render_video) first. images: false leaves the pictures out of an MCP result (the URLs stay). Free.
+
+- Scopes: `videos:read`
+- Credits: none
+- Rate limit: 30 per 300s
+- CLI: `faceless videos frames`
+- MCP tool: `faceless_get_video_frames`
+
+Query parameters:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `every` | number | no | Seconds between frames, 0.25 to 30. Default 1 |
+| `from` | number | no | Start, in seconds on the video. Default 0 |
+| `to` | number | no | End, in seconds on the video (included). Default the end of the video |
+| `images` | boolean | no | false: no images in an MCP result, URLs only. Default true |
+
+Example:
+
+```bash
+curl -s "https://faceless.so/api/v1/videos/<id>/frames" \
+  -H "Authorization: Bearer $FACELESS_API_KEY"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "665f1b2a9c31a2b3c4d5e801",
+    "renderUrl": "https://exports.faceless.so/renders/665f1b2a9c31a2b3c4d5e801/1796049241212.mp4",
+    "durationSeconds": 63.6,
+    "every": 1,
+    "from": 26,
+    "to": 30,
+    "frames": [
+      {
+        "t": 26,
+        "url": "https://faceless-so.s3.amazonaws.com/qc/frames/665f1b2a9c31a2b3c4d5e801/2b1c9d8e7f6a5b4c3d2e/f-26000.jpg"
+      },
+      {
+        "t": 27,
+        "url": "https://faceless-so.s3.amazonaws.com/qc/frames/665f1b2a9c31a2b3c4d5e801/2b1c9d8e7f6a5b4c3d2e/f-27000.jpg"
+      }
+    ],
+    "sheets": [
+      {
+        "url": "https://faceless-so.s3.amazonaws.com/qc/frames/665f1b2a9c31a2b3c4d5e801/2b1c9d8e7f6a5b4c3d2e/s-e1000-f26000-n5.jpg",
+        "from": 26,
+        "to": 30,
+        "frames": 5
+      }
+    ],
+    "next": null,
+    "cached": false,
+    "message": "Frames 26s to 30s of 63.6s."
+  }
+}
+```
+
+### Hear what a video sounds like, item by item
+
+`GET /videos/{id}/sound-report`
+
+Lists what you would hear in a video, so you can check its sound before anyone listens. voice: the narration or recorded voice as the edit plays it, with every breath or mouth noise, swallow, click or lip smack and long pause (minPauseSeconds, default 1), each with its exact start and end on the video (startSeconds, endSeconds; voiceFrom and voiceTo on the voice file), its loudest and mean level in dB, the level just before it (beforeDb: a sound after dead silence stands out), how far under the words it is and a severity (high within 20 dB of the words), plus the voice's noise floor and whether that noise is heard at playback loudness. mix: the rendered MP4's sound, with its loudness (LUFS) and true peak, sample peaks near full scale (peak), moments much louder than the rest (loud) and silences (silence). Only sounds you could hear are listed. Every item names the tool that fixes it in fix: faceless_clean_audio (input included) for mouth sounds between the words of a video made from your own recording, faceless_mute_voice_range with the exact range for one the cleanup cannot reach (a sound the transcript timed as part of a word), or null with how, when no tool does it. voice: previous reports on the voice file before the latest mute or clean instead (no mix), to compare. No mix without a current render. Free; the same video and render answer from a cache.
+
+- Scopes: `videos:read`
+- Credits: none
+- Rate limit: 30 per 300s
+- CLI: `faceless videos sound-report`
+- MCP tool: `faceless_sound_report`
+
+Query parameters:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `voice` | `current` \| `previous` | no | current (the voice the edit plays, default) or previous (the file before the latest mute or clean) |
+| `minPauseSeconds` | number | no | The shortest pause listed, in seconds. Default 1 |
+
+Example:
+
+```bash
+curl -s "https://faceless.so/api/v1/videos/<id>/sound-report" \
+  -H "Authorization: Bearer $FACELESS_API_KEY"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "665f1b2a9c31a2b3c4d5e801",
+    "renderNeeded": false,
+    "voice": {
+      "which": "current",
+      "url": "https://faceless-tts-generated-voices.s3.amazonaws.com/own-voice/6ad52776d72a17c4b3912002/053b8578.clean.mp3",
+      "seconds": 63.59,
+      "speechDb": -22.9,
+      "floorDb": -95.2,
+      "loudnessLufs": -21.3,
+      "heardFloorDb": -87.9,
+      "noise": {
+        "heard": false
+      },
+      "counts": {
+        "breath": 1,
+        "swallow": 0,
+        "click": 0,
+        "long_pause": 1
+      },
+      "items": [
+        {
+          "kind": "long_pause",
+          "startSeconds": 26.72,
+          "endSeconds": 27.9,
+          "voiceFrom": 26.72,
+          "voiceTo": 27.9,
+          "seconds": 1.18,
+          "fix": {
+            "tool": null,
+            "how": "No API tool shortens a pause yet: trim it in the editor."
+          }
+        },
+        {
+          "kind": "breath",
+          "startSeconds": 27.74,
+          "endSeconds": 28.19,
+          "voiceFrom": 27.74,
+          "voiceTo": 28.19,
+          "peakDb": -38.6,
+          "meanDb": -46.9,
+          "beforeDb": -95.1,
+          "belowSpeechDb": 15.7,
+          "severity": "high",
+          "found": "pause_scan",
+          "fix": {
+            "tool": "faceless_mute_voice_range",
+            "input": {
+              "ranges": [
+                {
+                  "from": 27.73,
+                  "to": 28.2
+                }
+              ]
+            }
+          },
+          "note": "a breath or mouth noise; faceless_clean_audio's rules do not reach it (it sits too close to a word as the transcript timed the words), so mute exactly this range"
+        }
+      ]
+    },
+    "mix": {
+      "url": "https://exports.faceless.so/renders/665f1b2a9c31a2b3c4d5e801/1796049241212.mp4",
+      "loudnessLufs": -14.1,
+      "truePeakDb": -1.2,
+      "items": [
+        {
+          "kind": "silence",
+          "startSeconds": 26.8,
+          "endSeconds": 27.9,
+          "levelDb": -62.3,
+          "fix": {
+            "tool": null,
+            "how": "Dead air in the video: trim it in the editor, or check that the voice and music cover it."
+          }
+        }
+      ]
+    },
+    "cached": false,
+    "message": "Voice: 1 breath(s) or mouth noise(s), 0 swallow(s), 0 click(s), 1 long pause(s); 1 stand out (severity high). Each item names its fix. Mix: 1 item(s), -14.1 LUFS, true peak -1.2 dBFS."
+  }
+}
+```
+
+### Mute stretches of a video's voice
+
+`POST /videos/{id}/mute-voice`
+
+Silences one or more stretches of the voice a video plays (ranges: from and to in seconds on the video, up to 20 ranges of at most 10 seconds each), the fix faceless_sound_report names for a breath, swallow or click the cleanup cannot reach: pass its fix.input as is. Each edge gets a 10 ms ramp so nothing clicks, and every other moment of the voice stays exactly where it was, so captions, pictures and cuts keep their timing. Only the voice is muted, not the music or sound effects. The new voice file is saved beside the old one (previousAudioUrl, kept) and the video points at it; wordsMuted lists any transcript words a range covered, so a range that took out speech by mistake shows. The video's MP4 is then out of date: render: true starts the new render too (poll faceless_get_render), else POST /videos/{id}/render (faceless_render_video). Free.
+
+- Scopes: `videos:write`
+- Credits: none
+- Rate limit: 20 per 300s
+- CLI: `faceless videos mute-voice`
+- MCP tool: `faceless_mute_voice_range`
+
+Body fields:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `ranges` | array | yes | The stretches to silence, in seconds on the video (faceless_sound_report's fix.input.ranges) |
+| `render` | boolean | no | true: start the new render right away. Default false |
+
+Example:
+
+```bash
+curl -s -X POST "https://faceless.so/api/v1/videos/<id>/mute-voice" \
+  -H "Authorization: Bearer $FACELESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"ranges":[{"from":27.7,"to":28.2}]}'
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "665f1b2a9c31a2b3c4d5e801",
+    "audioUrl": "https://faceless-tts-generated-voices.s3.amazonaws.com/own-voice/6ad52776d72a17c4b3912002/c5da2742.clean.mp3",
+    "previousAudioUrl": "https://faceless-tts-generated-voices.s3.amazonaws.com/own-voice/6ad52776d72a17c4b3912002/053b8578.clean.mp3",
+    "muted": [
+      {
+        "from": 27.7,
+        "to": 28.2,
+        "voiceFrom": 27.7,
+        "voiceTo": 28.2
+      }
+    ],
+    "wordsMuted": [],
+    "renderNeeded": true,
+    "message": "Muted. Every cut, caption and picture stays where it was. Call POST /videos/{id}/render (faceless_render_video) for the new MP4."
   }
 }
 ```

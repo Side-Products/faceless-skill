@@ -70,6 +70,9 @@ If npm is unavailable, fall back to the raw HTTP API (see the last section).
 | `faceless videos shots` | List a video's shots | GET /videos/{id}/shots |
 | `faceless videos redo-shot` | Redo one shot of a video | POST /videos/{id}/shots |
 | `faceless videos clean-audio` | Clean the recorded voice of an Audio to Visuals video again | POST /videos/{id}/clean-audio |
+| `faceless videos frames` | See frames of a video's render | GET /videos/{id}/frames |
+| `faceless videos sound-report` | Hear what a video sounds like, item by item | GET /videos/{id}/sound-report |
+| `faceless videos mute-voice` | Mute stretches of a video's voice | POST /videos/{id}/mute-voice |
 | `faceless videos set-cover` | Set a video's cover (thumbnail) | POST /videos/{id}/cover |
 | `faceless videos delete` | Delete a video | DELETE /videos/{id} |
 | `faceless renders get` | Poll render progress | GET /renders/{id} |
