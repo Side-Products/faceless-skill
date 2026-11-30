@@ -37,6 +37,8 @@ If npm is unavailable, fall back to the raw HTTP API (see the last section).
 - Series are set-and-forget channels: they generate and auto-post a new episode on their schedule, charging the per-episode model cost each time.
 - Scheduling to a platform requires that platform's post metadata on the video first (`videos update`), and a connected account (`faceless accounts`).
 - Always pass `--json` when running commands from a script or agent and parse the `success` field.
+- Price before you spend: `faceless estimate --operation createVideo --input '{...}'` (or `POST /estimates`, or `dryRun: true` on a create) returns the credits, the balance and whether it would succeed, and charges nothing.
+- Errors you can act on carry `error.code` and `error.actions`. On `insufficient_credits`, give the person `error.checkoutUrl`, or create a checkout link (`faceless checkout create --pack pack_10`) and wait for `faceless checkout get <id> --wait`. Never retry a 402 in a loop. Actions with `humanRequired: true` are for the person (paying, approving a scope, connecting an account).
 
 ## Command reference
 
@@ -52,6 +54,7 @@ If npm is unavailable, fall back to the raw HTTP API (see the last section).
 | `faceless buy-credits` | Buy a credit pack with an agent payment token | POST /credits |
 | `faceless checkout create` | Create a checkout link a person pays | POST /checkout-sessions |
 | `faceless checkout get` | Check whether a checkout link was paid | GET /checkout-sessions/{id} |
+| `faceless estimate` | Price requests before making them | POST /estimates |
 | `faceless videos create` | Create a faceless video from a script | POST /videos |
 | `faceless videos captions` | Caption an existing video or audio file | POST /videos/captions |
 | `faceless videos from-audio` | Create a faceless video from your own voiceover recording | POST /videos/audio |

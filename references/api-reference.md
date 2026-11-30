@@ -469,6 +469,68 @@ Response:
 }
 ```
 
+## estimates
+
+### Price requests before making them
+
+`POST /estimates`
+
+Prices one or more planned requests without making them: the credits each would charge (by the same price functions the real request charges with), a breakdown, the team's current balance and whether they would all succeed now, with the blockers (insufficient_credits, plan_required, plan_limit_reached, invalid_input) and the same next steps the failing request would answer with (a checkout link, the pay-with-token call). Nothing is created or charged. operation is createVideo, createAudioVideo, createSeries or generateSeriesEpisode; input is that operation's own request body (for generateSeriesEpisode, { id } of the series; for createAudioVideo, add durationSeconds for a recording over 90 seconds). A series also reports its recurring cost per episode and per week. The same answer comes from passing dryRun: true to those operations.
+
+- Scopes: any valid key
+- Credits: none
+- Rate limit: 60 per 60s
+- CLI: `faceless estimate`
+- MCP tool: `faceless_estimate`
+
+Body fields:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array | yes | The requests to price, up to 20; the total is what they would charge together |
+
+Example:
+
+```bash
+curl -s -X POST "https://faceless.so/api/v1/estimates" \
+  -H "Authorization: Bearer $FACELESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"items":[{"operation":"createVideo","input":{"script":"Did you know the ocean has lakes and rivers of its own? ...","voiceId":"EXAVITQu4vr4xnSDxMaL","model":"storyboard"}}]}'
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "operation": "createVideo",
+        "valid": true,
+        "credits": 20,
+        "breakdown": [
+          {
+            "item": "storyboard video",
+            "credits": 20,
+            "detail": "About 28 seconds of narration, read off the script at about 2.5 words a second"
+          }
+        ],
+        "blockers": [],
+        "notes": []
+      }
+    ],
+    "totalCredits": 20,
+    "balance": 340,
+    "balanceAfter": 320,
+    "shortfall": 0,
+    "wouldSucceed": true,
+    "blockers": [],
+    "charged": false
+  }
+}
+```
+
 ## videos
 
 ### Create a faceless video from a script
@@ -500,6 +562,7 @@ Body fields:
 | `globalNegativePrompt` | string | no | Things the image model should avoid in every scene |
 | `captions` | object | no | This video's caption style, size and weight. Each part left out follows the team's default (Team settings > Video defaults > Captions, or faceless_update_video_defaults), else the product default |
 | `logo` | mixed | no | true puts the team's brand kit logo at both ends: over the first 1.2 seconds (the start) and the last 1.8 seconds (the end), on top of the video, so the voice, captions and cuts keep their timing. { start, end } switches each end on its own: { start: false, end: true } is the end only and keeps the opening clear, { start: true, end: false } the start only (a part left out is off). false is neither. Needs a logo in a brand kit (add one at faceless.so/brand-kits); without one the call fails before anything is charged. Omit for no logo. It can be changed later with POST /videos/{id}/render logo, or in the editor (Brand Kit > Logo at the start / Logo at the end) |
+| `dryRun` | boolean | no | true: create nothing and charge nothing; answer 200 with what this request would cost, the balance and whether it would succeed (the same answer as POST /estimates) |
 
 Example:
 
@@ -600,6 +663,7 @@ Body fields:
 | `images` | array | no | Your own pictures shown at chosen moments, e.g. a client-review screenshot while you read it. Words in at/until must be in script when you pass one. Up to 20 |
 | `captions` | object | no | This video's caption style, size and weight. Each part left out follows the team's default (Team settings > Video defaults > Captions, or faceless_update_video_defaults), else the product default |
 | `logo` | mixed | no | true puts the team's brand kit logo at both ends: over the first 1.2 seconds (the start) and the last 1.8 seconds (the end), on top of the video, so the voice, captions and cuts keep their timing. { start, end } switches each end on its own: { start: false, end: true } is the end only and keeps the opening clear, { start: true, end: false } the start only (a part left out is off). false is neither. Needs a logo in a brand kit (add one at faceless.so/brand-kits); without one the call fails before anything is charged. Omit for no logo. It can be changed later with POST /videos/{id}/render logo, or in the editor (Brand Kit > Logo at the start / Logo at the end) |
+| `dryRun` | boolean | no | true: create nothing and charge nothing; answer 200 with what this request would cost, the balance and whether it would succeed (the same answer as POST /estimates) |
 
 Example:
 
@@ -1487,6 +1551,7 @@ Body fields:
 | `episodeTitleMode` | `unique` \| `series_numbered` | no | How episodes are titled when they post. "unique" (the default): every episode posts its own title. "series_numbered": every episode posts as "<seriesDisplayTitle> - Episode N" on YouTube, and every other platform's caption opens with that line above the episode's usual caption. N is the episode's place in a serial (Micro Drama) or the next number of the series, and never changes once an episode is made |
 | `seriesDisplayTitle` | string | no | The series title numbered episodes carry. Empty uses a serial's own story title, then the series name |
 | `episodeTitleSeparator` | `hyphen` \| `em_dash` \| `pipe` \| `colon` | no | What joins the series title and the episode number: hyphen ("Title - Episode 1", the default), em_dash, pipe ("Title | Episode 1") or colon ("Title: Episode 1") |
+| `dryRun` | boolean | no | true: create nothing and charge nothing; answer 200 with what this request would cost, the balance and whether it would succeed (the same answer as POST /estimates) |
 
 Example:
 
@@ -1715,6 +1780,12 @@ Immediately generates the next episode of a series instead of waiting for its sc
 - Supports `Idempotency-Key` header
 - CLI: `faceless series generate`
 - MCP tool: `faceless_generate_series_episode`
+
+Body fields:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dryRun` | boolean | no | true: create nothing and charge nothing; answer 200 with what this request would cost, the balance and whether it would succeed (the same answer as POST /estimates) |
 
 Example:
 
