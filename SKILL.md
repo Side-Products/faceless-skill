@@ -95,6 +95,14 @@ If npm is unavailable, fall back to the raw HTTP API (see the last section).
 | `faceless ads save` | Save an ad from a search | POST /saved-ads |
 | `faceless ads unsave` | Remove a saved ad | DELETE /saved-ads/{id} |
 | `faceless ads brief` | Write an ad brief for your brand from a competitor's ad | POST /ads/briefs |
+| `faceless webhooks list` | List webhook endpoints | GET /webhooks |
+| `faceless webhooks create` | Create a webhook endpoint | POST /webhooks |
+| `faceless webhooks get` | Get a webhook endpoint | GET /webhooks/{id} |
+| `faceless webhooks update` | Update a webhook endpoint | PATCH /webhooks/{id} |
+| `faceless webhooks delete` | Delete a webhook endpoint | DELETE /webhooks/{id} |
+| `faceless webhooks deliveries` | Webhook delivery log | GET /webhooks/{id}/deliveries |
+| `faceless webhooks test` | Send a test event to a webhook endpoint | POST /webhooks/{id}/test |
+| `faceless webhooks redeliver` | Redeliver a webhook event | POST /webhooks/{id}/redeliver |
 
 Full flag-level detail: references/api-reference.md (or https://faceless.so/llms-full.txt).
 

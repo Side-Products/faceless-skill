@@ -2848,3 +2848,434 @@ Response:
   }
 }
 ```
+
+## webhooks
+
+### List webhook endpoints
+
+`GET /webhooks`
+
+Lists the team's webhook endpoints: the URL, the events each subscribes to, whether it is enabled, and its recent delivery health (consecutive failures, last success). Faceless POSTs a signed JSON event to each enabled endpoint when something happens, so an agent can wait for a video or a post instead of polling. Events: video.completed, video.failed, post.published, post.failed, credits.low, checkout.completed. See https://faceless.so/developers/docs/webhooks for payloads and signature verification.
+
+- Scopes: `webhooks:read`
+- Credits: none
+- CLI: `faceless webhooks list`
+- MCP tool: `faceless_list_webhooks`
+
+Example:
+
+```bash
+curl -s "https://faceless.so/api/v1/webhooks" \
+  -H "Authorization: Bearer $FACELESS_API_KEY"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "6750a1b2c3d4e5f6a7b8c9d0",
+      "url": "https://example.com/hooks/faceless",
+      "events": [
+        "video.completed",
+        "video.failed",
+        "post.published",
+        "post.failed"
+      ],
+      "description": "My agent",
+      "enabled": true,
+      "disabledReason": null,
+      "secretHint": "whsec_4fQx...",
+      "consecutiveFailures": 0,
+      "lastSuccessAt": "2026-12-01T10:05:00.000Z",
+      "lastFailureAt": null,
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+### Create a webhook endpoint
+
+`POST /webhooks`
+
+Registers an https URL that receives the team's events as signed POST requests. The answer includes the endpoint's signing secret (whsec_...) exactly once: store it, and check every delivery's Faceless-Signature header with it (t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">). Answer 2xx within 10 seconds; anything else is retried with backoff (1 minute, 5 minutes, 30 minutes, 2, 6, 12 and 24 hours). An endpoint that keeps failing for three days is switched off. URLs must be public https (port 443 or 8443); private, loopback and internal addresses are refused. Up to 10 endpoints per team. Send a test event with POST /webhooks/{id}/test.
+
+- Scopes: `webhooks:write`
+- Credits: none
+- Rate limit: 20 per 3600s
+- Supports `Idempotency-Key` header
+- CLI: `faceless webhooks create`
+- MCP tool: `faceless_create_webhook`
+
+Body fields:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `url` | string | yes | Public https URL that receives the events |
+| `events` | array | no | Events to send: any of video.completed, video.failed, post.published, post.failed, credits.low, checkout.completed, or ["*"] for all (the default) |
+| `description` | string | no | A note for yourself, e.g. which agent or service this is |
+
+Example:
+
+```bash
+curl -s -X POST "https://faceless.so/api/v1/webhooks" \
+  -H "Authorization: Bearer $FACELESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://example.com/hooks/faceless","events":["video.completed","video.failed","post.published","post.failed"]}'
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "6750a1b2c3d4e5f6a7b8c9d0",
+    "url": "https://example.com/hooks/faceless",
+    "events": [
+      "video.completed",
+      "video.failed",
+      "post.published",
+      "post.failed"
+    ],
+    "description": "My agent",
+    "enabled": true,
+    "disabledReason": null,
+    "secretHint": "whsec_4fQx...",
+    "consecutiveFailures": 0,
+    "lastSuccessAt": "2026-12-01T10:05:00.000Z",
+    "lastFailureAt": null,
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "updatedAt": "2026-12-01T10:00:00.000Z",
+    "secret": "whsec_4fQx0b1mYp2nLr8sTz5uWv3a"
+  }
+}
+```
+
+### Get a webhook endpoint
+
+`GET /webhooks/{id}`
+
+Returns one of the team's webhook endpoints. The signing secret is never shown again; rotate it with PATCH /webhooks/{id} rotateSecret.
+
+- Scopes: `webhooks:read`
+- Credits: none
+- CLI: `faceless webhooks get`
+
+Example:
+
+```bash
+curl -s "https://faceless.so/api/v1/webhooks/<id>" \
+  -H "Authorization: Bearer $FACELESS_API_KEY"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "6750a1b2c3d4e5f6a7b8c9d0",
+    "url": "https://example.com/hooks/faceless",
+    "events": [
+      "video.completed",
+      "video.failed",
+      "post.published",
+      "post.failed"
+    ],
+    "description": "My agent",
+    "enabled": true,
+    "disabledReason": null,
+    "secretHint": "whsec_4fQx...",
+    "consecutiveFailures": 0,
+    "lastSuccessAt": "2026-12-01T10:05:00.000Z",
+    "lastFailureAt": null,
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "updatedAt": "2026-12-01T10:00:00.000Z"
+  }
+}
+```
+
+### Update a webhook endpoint
+
+`PATCH /webhooks/{id}`
+
+Changes an endpoint's url, events or description, switches it off or on (enabled), or rotates its signing secret (rotateSecret: true answers with the new secret once; the old one stops working at once). Switching an endpoint back on resets its failure count.
+
+- Scopes: `webhooks:write`
+- Credits: none
+- CLI: `faceless webhooks update`
+
+Body fields:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `url` | string | no | New public https URL |
+| `events` | array | no | Replaces the subscribed events |
+| `description` | string | no | Replaces the note |
+| `enabled` | boolean | no | false stops deliveries (queued retries fail); true starts them again |
+| `rotateSecret` | boolean | no | true issues a new signing secret, returned once in this answer |
+
+Example:
+
+```bash
+curl -s -X PATCH "https://faceless.so/api/v1/webhooks/<id>" \
+  -H "Authorization: Bearer $FACELESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"events":["*"],"rotateSecret":true}'
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "6750a1b2c3d4e5f6a7b8c9d0",
+    "url": "https://example.com/hooks/faceless",
+    "events": [
+      "*"
+    ],
+    "description": "My agent",
+    "enabled": true,
+    "disabledReason": null,
+    "secretHint": "whsec_4fQx...",
+    "consecutiveFailures": 0,
+    "lastSuccessAt": "2026-12-01T10:05:00.000Z",
+    "lastFailureAt": null,
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "updatedAt": "2026-12-01T10:00:00.000Z",
+    "secret": "whsec_9KxQ2mN7pL4rT1vW8yZ3bC6d"
+  }
+}
+```
+
+### Delete a webhook endpoint
+
+`DELETE /webhooks/{id}`
+
+Deletes one of the team's webhook endpoints. Its queued retries are failed; its delivery log is kept for 30 days.
+
+- Scopes: `webhooks:write`
+- Credits: none
+- CLI: `faceless webhooks delete`
+- MCP tool: `faceless_delete_webhook`
+
+Example:
+
+```bash
+curl -s -X DELETE "https://faceless.so/api/v1/webhooks/<id>" \
+  -H "Authorization: Bearer $FACELESS_API_KEY"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "6750a1b2c3d4e5f6a7b8c9d0",
+    "deleted": true
+  }
+}
+```
+
+### Webhook delivery log
+
+`GET /webhooks/{id}/deliveries`
+
+The endpoint's deliveries, newest first, kept for 30 days: each event sent, its status (pending while retries remain, succeeded, failed), attempts, the receiver's last HTTP status, error and response time, when the next retry is due, and the exact event body. Filter by status.
+
+- Scopes: `webhooks:read`
+- Credits: none
+- CLI: `faceless webhooks deliveries`
+- MCP tool: `faceless_list_webhook_deliveries`
+
+Query parameters:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `page` | integer | no | Page number, starting at 1 |
+| `limit` | integer | no | Items per page (max 100) |
+| `status` | `pending` \| `succeeded` \| `failed` | no | Only deliveries in this state |
+
+Example:
+
+```bash
+curl -s "https://faceless.so/api/v1/webhooks/<id>/deliveries" \
+  -H "Authorization: Bearer $FACELESS_API_KEY"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "6750a1b2c3d4e5f6a7b8c9e1",
+      "endpointId": "6750a1b2c3d4e5f6a7b8c9d0",
+      "eventId": "evt_9c1f0e7a2b3d4c5e6f708192",
+      "type": "video.completed",
+      "status": "succeeded",
+      "attempts": 1,
+      "nextAttemptAt": null,
+      "lastAttemptAt": "2026-12-01T10:05:00.000Z",
+      "lastStatusCode": 200,
+      "lastError": null,
+      "lastResponseMs": 143,
+      "deliveredAt": "2026-12-01T10:05:00.000Z",
+      "createdAt": "2026-12-01T10:05:00.000Z",
+      "payload": {
+        "id": "evt_9c1f0e7a2b3d4c5e6f708192",
+        "object": "event",
+        "type": "video.completed",
+        "created": 1764583500,
+        "teamId": "665f1b2a9c31a2b3c4d5e000",
+        "livemode": true,
+        "data": {
+          "videoId": "665f1b2a9c31a2b3c4d5e801",
+          "name": "Ocean facts",
+          "statusUrl": "/api/v1/videos/665f1b2a9c31a2b3c4d5e801/status"
+        }
+      }
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 1
+  }
+}
+```
+
+### Send a test event to a webhook endpoint
+
+`POST /webhooks/{id}/test`
+
+Sends a signed webhook.test event to the endpoint now and answers with what happened: ok, the receiver's HTTP status, the error and the response time, plus the delivery record. Use it to check the URL is reachable and your signature check works. A test is attempted once and never retried.
+
+- Scopes: `webhooks:write`
+- Credits: none
+- Rate limit: 10 per 60s
+- CLI: `faceless webhooks test`
+- MCP tool: `faceless_test_webhook`
+
+Example:
+
+```bash
+curl -s -X POST "https://faceless.so/api/v1/webhooks/<id>/test" \
+  -H "Authorization: Bearer $FACELESS_API_KEY"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "ok": true,
+    "statusCode": 200,
+    "error": null,
+    "responseMs": 182,
+    "delivery": {
+      "id": "6750a1b2c3d4e5f6a7b8c9e1",
+      "endpointId": "6750a1b2c3d4e5f6a7b8c9d0",
+      "eventId": "evt_9c1f0e7a2b3d4c5e6f708192",
+      "type": "webhook.test",
+      "status": "succeeded",
+      "attempts": 1,
+      "nextAttemptAt": null,
+      "lastAttemptAt": "2026-12-01T10:05:00.000Z",
+      "lastStatusCode": 200,
+      "lastError": null,
+      "lastResponseMs": 143,
+      "deliveredAt": "2026-12-01T10:05:00.000Z",
+      "createdAt": "2026-12-01T10:05:00.000Z",
+      "payload": {
+        "id": "evt_9c1f0e7a2b3d4c5e6f708192",
+        "object": "event",
+        "type": "video.completed",
+        "created": 1764583500,
+        "teamId": "665f1b2a9c31a2b3c4d5e000",
+        "livemode": true,
+        "data": {
+          "videoId": "665f1b2a9c31a2b3c4d5e801",
+          "name": "Ocean facts",
+          "statusUrl": "/api/v1/videos/665f1b2a9c31a2b3c4d5e801/status"
+        }
+      }
+    },
+    "docsUrl": "https://faceless.so/developers/docs/webhooks"
+  }
+}
+```
+
+### Redeliver a webhook event
+
+`POST /webhooks/{id}/redeliver`
+
+Sends one delivery from the endpoint's log again now (a failed one after you fixed your receiver, or any you want replayed). The event keeps its id, so a receiver that dedupes on the event id (recommended) handles a replay safely.
+
+- Scopes: `webhooks:write`
+- Credits: none
+- Rate limit: 30 per 60s
+- CLI: `faceless webhooks redeliver`
+
+Body fields:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `deliveryId` | string | yes | Delivery id from GET /webhooks/{id}/deliveries |
+
+Example:
+
+```bash
+curl -s -X POST "https://faceless.so/api/v1/webhooks/<id>/redeliver" \
+  -H "Authorization: Bearer $FACELESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"deliveryId":"6750a1b2c3d4e5f6a7b8c9e1"}'
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "ok": true,
+    "delivery": {
+      "id": "6750a1b2c3d4e5f6a7b8c9e1",
+      "endpointId": "6750a1b2c3d4e5f6a7b8c9d0",
+      "eventId": "evt_9c1f0e7a2b3d4c5e6f708192",
+      "type": "video.completed",
+      "status": "succeeded",
+      "attempts": 1,
+      "nextAttemptAt": null,
+      "lastAttemptAt": "2026-12-01T10:05:00.000Z",
+      "lastStatusCode": 200,
+      "lastError": null,
+      "lastResponseMs": 143,
+      "deliveredAt": "2026-12-01T10:05:00.000Z",
+      "createdAt": "2026-12-01T10:05:00.000Z",
+      "payload": {
+        "id": "evt_9c1f0e7a2b3d4c5e6f708192",
+        "object": "event",
+        "type": "video.completed",
+        "created": 1764583500,
+        "teamId": "665f1b2a9c31a2b3c4d5e000",
+        "livemode": true,
+        "data": {
+          "videoId": "665f1b2a9c31a2b3c4d5e801",
+          "name": "Ocean facts",
+          "statusUrl": "/api/v1/videos/665f1b2a9c31a2b3c4d5e801/status"
+        }
+      }
+    }
+  }
+}
+```
