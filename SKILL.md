@@ -46,6 +46,8 @@ If npm is unavailable, fall back to the raw HTTP API (see the last section).
 | `faceless defaults set` | Set the team's video defaults | PATCH /video-defaults |
 | `faceless credits` | Credit balance and history | GET /credits |
 | `faceless buy-credits` | Buy a credit pack with an agent payment token | POST /credits |
+| `faceless checkout create` | Create a checkout link a person pays | POST /checkout-sessions |
+| `faceless checkout get` | Check whether a checkout link was paid | GET /checkout-sessions/{id} |
 | `faceless videos create` | Create a faceless video from a script | POST /videos |
 | `faceless videos captions` | Caption an existing video or audio file | POST /videos/captions |
 | `faceless videos from-audio` | Create a faceless video from your own voiceover recording | POST /videos/audio |

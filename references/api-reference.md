@@ -196,7 +196,7 @@ Response:
 
 `POST /credits`
 
-Buys a credit pack and adds the credits to the team immediately, paid with a Stripe Shared Payment Token (spt_...) that the customer approved in their Link agent wallet. Packs: pack_10 ($10, 100 credits), pack_25 ($25, 275), pack_50 ($50, 600); active subscribers get more credits per pack at their plan rate. Request the token for the Faceless.so Stripe profile (profile_61UDMKC11wsLfeXaMA6UDMKCL0SQKAF3aHKCFz33IPL6) with a USD max_amount of at least the pack price. Tokens are single use: retrying with the same token never charges twice. A declined, expired or already used token returns 402 payment_failed.
+Buys a credit pack and adds the credits to the team immediately, paid with a Stripe Shared Payment Token (spt_...) that the customer approved in their Link agent wallet. Packs: pack_10 ($10, 100 credits), pack_25 ($25, 275), pack_50 ($50, 600); active subscribers get more credits per pack at their plan rate. Request the token for the Faceless.so Stripe profile (profile_61UDMKC11wsLfeXaMA6UDMKCL0SQKAF3aHKCFz33IPL6) with a USD max_amount of at least the pack price. Tokens are single use: retrying with the same token never charges twice. A declined, expired or already used token returns 402 payment_failed. No payment token? Create a checkout link with POST /checkout-sessions (faceless_create_checkout_link) and give it to the person to pay.
 
 - Scopes: `credits:write`
 - Credits: none (adds credits; charges the payment token the pack price in USD)
@@ -232,6 +232,105 @@ Response:
     "creditsAdded": 100,
     "balance": 440,
     "paymentIntentId": "pi_3Rx2abc"
+  }
+}
+```
+
+## checkout-sessions
+
+### Create a checkout link a person pays
+
+`POST /checkout-sessions`
+
+Creates a Stripe Checkout page for a credit pack or a subscription plan and returns its url, for an agent to hand to its human: they open it, pay with a card (3-D Secure and Stripe Radar apply) and the credits or the plan are added to the team as soon as Stripe confirms the payment, exactly as when they buy in the app. Nothing is charged by this call. Pass packId for credits: pack_10 ($10, 100 credits), pack_25 ($25, 275), pack_50 ($50, 600); active subscribers get more credits per pack at their plan's rate. Or pass plan (starter, growth, influencer, ultra or agency) and interval (monthly or annual); automated series need a plan. A team that already has a plan cannot buy a second one: changing plans happens at https://faceless.so/billing. Poll GET /checkout-sessions/{id} (every 10-30 seconds while the person pays) until status is complete or expired; links expire after 24 hours. Use POST /credits instead when you hold an agent payment token.
+
+- Scopes: `billing:write`
+- Credits: none (returns a Stripe Checkout link; the person pays the pack or plan price, and the credits or plan arrive when they do)
+- Rate limit: 10 per 300s
+- Supports `Idempotency-Key` header
+- CLI: `faceless checkout create`
+- MCP tool: `faceless_create_checkout_link`
+
+Body fields:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `packId` | `pack_10` \| `pack_25` \| `pack_50` | no | Credit pack to sell: pack_10 ($10), pack_25 ($25) or pack_50 ($50). Give packId or plan |
+| `plan` | string | no | Subscription plan to sell: starter, growth, influencer, ultra or agency (the plans on https://faceless.so/pricing). Give packId or plan |
+| `interval` | `monthly` \| `annual` | no | Billing interval for a plan: monthly (default) or annual |
+
+Example:
+
+```bash
+curl -s -X POST "https://faceless.so/api/v1/checkout-sessions" \
+  -H "Authorization: Bearer $FACELESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"packId":"pack_10"}'
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "cs_live_a1B2c3",
+    "kind": "credits",
+    "status": "open",
+    "paymentStatus": "unpaid",
+    "url": "https://checkout.stripe.com/c/pay/cs_live_a1B2c3",
+    "amountUsd": 10,
+    "currency": "usd",
+    "credits": 100,
+    "plan": null,
+    "interval": null,
+    "creditsAdded": null,
+    "expiresAt": "2026-12-01T12:00:00.000Z",
+    "createdAt": "2026-11-30T12:00:00.000Z",
+    "statusUrl": "/api/v1/checkout-sessions/cs_live_a1B2c3"
+  }
+}
+```
+
+### Check whether a checkout link was paid
+
+`GET /checkout-sessions/{id}`
+
+Returns a checkout session of this team: status open (not paid yet; url is the page to pay on), complete (paid: creditsAdded says what landed for a credit pack, and the plan is active once Stripe confirms the first invoice) or expired (not paid in time; create a new one). Works for sessions made with POST /checkout-sessions and for checkouts started in the app. Poll every 10-30 seconds while the person pays.
+
+- Scopes: `billing:write`
+- Credits: none
+- Terminal states: `complete`, `expired`
+- CLI: `faceless checkout get`
+- MCP tool: `faceless_get_checkout_session`
+
+Example:
+
+```bash
+curl -s "https://faceless.so/api/v1/checkout-sessions/<id>" \
+  -H "Authorization: Bearer $FACELESS_API_KEY"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "cs_live_a1B2c3",
+    "kind": "credits",
+    "status": "complete",
+    "paymentStatus": "paid",
+    "url": null,
+    "amountUsd": 10,
+    "currency": "usd",
+    "credits": 100,
+    "plan": null,
+    "interval": null,
+    "creditsAdded": 100,
+    "expiresAt": "2026-12-01T12:00:00.000Z",
+    "createdAt": "2026-11-30T12:00:00.000Z",
+    "statusUrl": "/api/v1/checkout-sessions/cs_live_a1B2c3"
   }
 }
 ```
