@@ -24,6 +24,7 @@ Faceless.so turns a narration script into a finished faceless video: TTS voiceov
     - `FACELESS_API_KEY` environment variable already set, or `~/.faceless/config.json` exists: nothing to do
     - Otherwise run `faceless login`: it opens the Faceless consent screen in the user's browser (OAuth with PKCE) and stores the tokens. The user picks the team and the permissions; nothing to paste
     - If the user prefers a key, they create one at https://faceless.so/team (Team settings > Claude & API) and set it as `FACELESS_API_KEY`. Never ask the user to paste a key into the chat
+    - No account and no human to sign in: `faceless signup` opens a workspace for you (0 credits, a 300 credits a day key budget) and prints a claim link. Give the link to the user; never open it yourself. Never sign up again to get past a 401, 402 or a budget
 4. Verify: `faceless whoami`
 
 If npm is unavailable, fall back to the raw HTTP API (see the last section).
@@ -42,6 +43,9 @@ If npm is unavailable, fall back to the raw HTTP API (see the last section).
 | Command | What it does | Endpoint |
 | --- | --- | --- |
 | `faceless whoami` | Identify the caller | GET /me |
+| `faceless signup` | Open a workspace as an AI agent (no key needed) | POST /agent/signup |
+| `faceless agent status` | Claim and expiry status of this workspace | GET /agent/account |
+| `faceless agent claim-link` | Mint a fresh claim link for your human | POST /agent/claim-link |
 | `faceless defaults` | Read the team's video defaults | GET /video-defaults |
 | `faceless defaults set` | Set the team's video defaults | PATCH /video-defaults |
 | `faceless credits` | Credit balance and history | GET /credits |

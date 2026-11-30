@@ -6,7 +6,7 @@ Base URL: `https://faceless.so/api/v1`
 
 Authentication: `Authorization: Bearer fl_oat_...` (OAuth, see https://faceless.so/auth.md) or `Authorization: Bearer fl_live_...` / `X-API-Key` (API key, created at https://faceless.so/team).
 
-Envelope: success responses are `{ "success": true, "data": ..., "pagination"?: { page, limit, total } }`. Errors are `{ "success": false, "error": { "type", "message" } }` with types: `invalid_input`, `unauthorized`, `forbidden_scope`, `not_found`, `conflict`, `insufficient_credits`, `payment_failed`, `usage_limit_reached`, `rate_limited`, `internal_error`.
+Envelope: success responses are `{ "success": true, "data": ..., "pagination"?: { page, limit, total } }`. Errors are `{ "success": false, "error": { "type", "message" } }` with types: `invalid_input`, `unauthorized`, `forbidden_scope`, `not_found`, `conflict`, `insufficient_credits`, `payment_failed`, `usage_limit_reached`, `rate_limited`, `internal_error`, `challenge_required`, `signup_disabled`, `key_budget_exceeded`.
 
 ## me
 
@@ -46,6 +46,140 @@ Response:
         "videos:write"
       ]
     }
+  }
+}
+```
+
+## agent
+
+### Open a workspace as an AI agent (no key needed)
+
+`POST /agent/signup`
+
+Creates a Faceless workspace for an AI agent with no human and no browser, and returns an API key (fl_live_..., shown once) plus a claimUrl and a short claimCode for the agent's human. No authentication. The workspace starts with 0 credits: price a video, then buy credits (POST /credits answers with the payment options: MPP, a Stripe payment token, or a checkout link for a human). The key can read everything and create videos; it cannot spend money unless the body asks for credits:write in scopes or the human allows it when claiming, and it has a budget of 300 credits a day that the human can change. An unclaimed workspace that never buys credits expires 72 hours after signup. Abuse controls: at most 3 signups per network per 24 hours (429 rate_limited); a suspicious signup first gets 428 challenge_required with a one-line question, answered by sending the same POST again from the same network with challengeId and answer; a 503 signup_disabled means stop and ask your human, never try another URL. Never sign up again to get past a 401, a 402 or a budget: those are decisions, not obstacles.
+
+- Scopes: none (no API key needed)
+- Credits: none
+- Rate limit: 10 per 60s
+- CLI: `faceless signup`
+
+Body fields:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agentName` | string | no | A name for the agent, shown to the human on the claim page |
+| `email` | string | no | Optional contact email for the human who will claim the workspace. Throwaway inbox services are refused |
+| `client` | string | no | The agent framework or client, e.g. claude-code/2.1 |
+| `scopes` | array | no | Extra scopes beyond the defaults. Only credits:write (buy credit packs with a payment credential) can be asked for |
+| `challengeId` | string | no | The challenge.id from a 428 challenge_required response |
+| `answer` | string | no | Your one-word answer to that challenge's question |
+
+Example:
+
+```bash
+curl -s -X POST "https://faceless.so/api/v1/agent/signup" \
+  -H "Authorization: Bearer $FACELESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"agentName":"Research assistant","email":"owner@example.com"}'
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "apiKey": "fl_live_9fK2...",
+    "keyPrefix": "fl_live_9fK2abcd",
+    "teamId": "665f1b2a9c31a2b3c4d5e700",
+    "scopes": [
+      "credits:read",
+      "videos:read",
+      "videos:write",
+      "catalog:read"
+    ],
+    "budget": {
+      "limitCredits": 300,
+      "period": "day"
+    },
+    "credits": 0,
+    "claimed": false,
+    "claimUrl": "https://faceless.so/claim/Hk3...",
+    "claimCode": "K7QM-2XPD",
+    "claimExpiresAt": "2026-12-30T12:00:00.000Z",
+    "expiresAt": "2026-12-03T12:00:00.000Z",
+    "nextSteps": [
+      "Save apiKey now: it is shown once."
+    ],
+    "docsUrl": "https://faceless.so/developers/docs/agent-signup.md"
+  }
+}
+```
+
+### Claim and expiry status of this workspace
+
+`GET /agent/account`
+
+Tells an agent whether its workspace was opened by an agent (POST /agent/signup), whether a human has claimed it, whether it has paid, and when it expires if nobody claims it or buys credits (72 hours after signup). A workspace a person made returns agentCreated false.
+
+- Scopes: any valid key
+- Credits: none
+- CLI: `faceless agent status`
+- MCP tool: `faceless_get_agent_account`
+
+Example:
+
+```bash
+curl -s "https://faceless.so/api/v1/agent/account" \
+  -H "Authorization: Bearer $FACELESS_API_KEY"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "agentCreated": true,
+    "status": "unclaimed",
+    "claimed": false,
+    "claimedAt": null,
+    "paid": false,
+    "expiresAt": "2026-12-03T12:00:00.000Z",
+    "claimExpiresAt": "2026-12-30T12:00:00.000Z",
+    "createdAt": "2026-11-30T12:00:00.000Z"
+  }
+}
+```
+
+### Mint a fresh claim link for your human
+
+`POST /agent/claim-link`
+
+Returns a new claimUrl and claimCode for an unclaimed agent workspace; the previous link and code stop working. At most 5 an hour. Give the link to your human; never open or complete it yourself. Claiming makes the human the workspace's admin, keeps this key working, and lets them set its budget and allow purchases.
+
+- Scopes: any valid key
+- Credits: none
+- Rate limit: 5 per 3600s
+- CLI: `faceless agent claim-link`
+- MCP tool: `faceless_create_claim_link`
+
+Example:
+
+```bash
+curl -s -X POST "https://faceless.so/api/v1/agent/claim-link" \
+  -H "Authorization: Bearer $FACELESS_API_KEY"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "claimUrl": "https://faceless.so/claim/Hk3...",
+    "claimCode": "K7QM-2XPD",
+    "claimExpiresAt": "2026-12-30T12:00:00.000Z"
   }
 }
 ```
