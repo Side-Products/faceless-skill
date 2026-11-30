@@ -20,9 +20,10 @@ Faceless.so turns a narration script into a finished faceless video: TTS voiceov
 
 1. Check the CLI: `faceless --version`
 2. If not found, install it: `npm install -g faceless-cli` (or use `npx -y faceless-cli <command>` without installing)
-3. Authenticate, one of:
-   - `FACELESS_API_KEY` environment variable already set: nothing to do
-   - Otherwise ask the user for an API key (created at https://faceless.so/developers) and run `faceless login`
+3. Authenticate, one of (full guide for agents: https://faceless.so/auth.md):
+    - `FACELESS_API_KEY` environment variable already set, or `~/.faceless/config.json` exists: nothing to do
+    - Otherwise run `faceless login`: it opens the Faceless consent screen in the user's browser (OAuth with PKCE) and stores the tokens. The user picks the team and the permissions; nothing to paste
+    - If the user prefers a key, they create one at https://faceless.so/team (Team settings > Claude & API) and set it as `FACELESS_API_KEY`. Never ask the user to paste a key into the chat
 4. Verify: `faceless whoami`
 
 If npm is unavailable, fall back to the raw HTTP API (see the last section).
@@ -76,6 +77,8 @@ If npm is unavailable, fall back to the raw HTTP API (see the last section).
 | `faceless posts cancel` | Cancel a scheduled post | DELETE /posts/{id} |
 | `faceless calendar` | Posting calendar | GET /calendar |
 | `faceless accounts` | List connected social accounts | GET /accounts |
+| `faceless connect link` | Create a link a human opens to connect a social account | POST /accounts/connect-links |
+| `faceless connect status` | Check whether a connect link has been used | GET /accounts/connect-links/{id} |
 | `faceless voices` | List TTS voices | GET /voices |
 | `faceless options` | List content option catalogs | GET /options |
 | `faceless assets create` | Register a media asset by URL | POST /assets |

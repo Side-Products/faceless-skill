@@ -4,7 +4,7 @@
 
 Base URL: `https://faceless.so/api/v1`
 
-Authentication: `Authorization: Bearer fl_live_...` (or `X-API-Key`). Create keys at https://faceless.so/developers.
+Authentication: `Authorization: Bearer fl_oat_...` (OAuth, see https://faceless.so/auth.md) or `Authorization: Bearer fl_live_...` / `X-API-Key` (API key, created at https://faceless.so/team).
 
 Envelope: success responses are `{ "success": true, "data": ..., "pagination"?: { page, limit, total } }`. Errors are `{ "success": false, "error": { "type", "message" } }` with types: `invalid_input`, `unauthorized`, `forbidden_scope`, `not_found`, `conflict`, `insufficient_credits`, `payment_failed`, `usage_limit_reached`, `rate_limited`, `internal_error`.
 
@@ -1872,7 +1872,7 @@ Response:
 
 `GET /accounts`
 
-Returns the social accounts connected to the team (YouTube, TikTok, Instagram, X, Facebook, LinkedIn, Threads) with their ids. Use the ids as authId in publishPost and destinationAccounts in series. Connecting accounts itself happens in the dashboard (OAuth), not over the API.
+Returns the social accounts connected to the team (YouTube, TikTok, Instagram, X, Facebook, LinkedIn, Threads) with their ids. Use the ids as authId in publishPost and destinationAccounts in series. To connect another account, create a connect link (POST /accounts/connect-links) and send it to the account owner: connecting needs them in a browser.
 
 - Scopes: `accounts:read`
 - Credits: none
@@ -1913,6 +1913,100 @@ Response:
         "isDefault": false
       }
     ]
+  }
+}
+```
+
+### Create a link a human opens to connect a social account
+
+`POST /accounts/connect-links`
+
+Creates a one-time link (valid 1 hour) that connects a YouTube, TikTok, Instagram, Facebook, X, LinkedIn or Threads account to this team. An agent cannot connect an account itself, because each platform's sign-in needs the account owner in a browser: send the returned url to your human, tell them which platform it is for, and poll GET /accounts/connect-links/{id} (statusUrl) every 5 to 10 seconds until status is connected (or expired). Opening the link needs no Faceless login: it shows the workspace name and the platform, then the platform's own sign-in, then which account (or Facebook Page) to connect. The connected account then appears in GET /accounts and can be used to publish. The link connects as a team admin, so the key or OAuth grant must belong to an admin (API keys act as the team admin). Treat the url like a password: anyone who opens it before it is used can connect their account to this team. Free.
+
+- Scopes: `accounts:write`
+- Credits: none
+- Rate limit: 10 per 300s
+- Supports `Idempotency-Key` header
+- CLI: `faceless connect link`
+- MCP tool: `faceless_create_connect_link`
+
+Body fields:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `platform` | `youtube` \| `tiktok` \| `instagram` \| `facebook` \| `x` \| `threads` \| `linkedin` | yes | The platform to connect: youtube, tiktok, instagram, facebook, x, linkedin or threads |
+
+Example:
+
+```bash
+curl -s -X POST "https://faceless.so/api/v1/accounts/connect-links" \
+  -H "Authorization: Bearer $FACELESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"platform":"youtube"}'
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "665f1b2a9c31a2b3c4d5ef01",
+    "platform": "youtube",
+    "status": "pending",
+    "url": "https://faceless.so/connect/Xq3v9cJ2kq0pN8sT1wYb5mF7aR4dL6hG2zE0uK9iP3o",
+    "expiresAt": "2026-12-01T11:00:00.000Z",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "openedAt": null,
+    "connectedAt": null,
+    "accounts": [],
+    "error": null,
+    "statusUrl": "/api/v1/accounts/connect-links/665f1b2a9c31a2b3c4d5ef01"
+  }
+}
+```
+
+### Check whether a connect link has been used
+
+`GET /accounts/connect-links/{id}`
+
+Returns a connect link's status: pending (not opened yet), opened (the human started signing in), connected (done; accounts lists what was connected, in GET /accounts' shape, so use an authId to publish), failed (the last attempt did not finish; the human can open the same link again while it is valid) or expired (an hour passed without a connection; create a new link). url is null here: it is only shown once, when the link is made. Poll every 5 to 10 seconds.
+
+- Scopes: `accounts:read`
+- Credits: none
+- CLI: `faceless connect status`
+- MCP tool: `faceless_get_connect_link`
+
+Example:
+
+```bash
+curl -s "https://faceless.so/api/v1/accounts/connect-links/<id>" \
+  -H "Authorization: Bearer $FACELESS_API_KEY"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "665f1b2a9c31a2b3c4d5ef01",
+    "platform": "youtube",
+    "status": "connected",
+    "url": null,
+    "expiresAt": "2026-12-01T11:00:00.000Z",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "openedAt": "2026-12-01T10:02:10.000Z",
+    "connectedAt": "2026-12-01T10:03:01.000Z",
+    "accounts": [
+      {
+        "authId": "665f1b2a9c31a2b3c4d5ee01",
+        "label": "Deep Sea Facts",
+        "isDefault": true
+      }
+    ],
+    "error": null,
+    "statusUrl": "/api/v1/accounts/connect-links/665f1b2a9c31a2b3c4d5ef01"
   }
 }
 ```
