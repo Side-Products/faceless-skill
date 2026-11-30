@@ -6,7 +6,7 @@ Base URL: `https://faceless.so/api/v1`
 
 Authentication: `Authorization: Bearer fl_oat_...` (OAuth, see https://faceless.so/auth.md) or `Authorization: Bearer fl_live_...` / `X-API-Key` (API key, created at https://faceless.so/team).
 
-Envelope: success responses are `{ "success": true, "data": ..., "pagination"?: { page, limit, total } }`. Errors are `{ "success": false, "error": { "type", "message" } }` with types: `invalid_input`, `unauthorized`, `forbidden_scope`, `not_found`, `conflict`, `insufficient_credits`, `payment_failed`, `usage_limit_reached`, `rate_limited`, `internal_error`, `challenge_required`, `signup_disabled`, `key_budget_exceeded`.
+Envelope: success responses are `{ "success": true, "data": ..., "pagination"?: { page, limit, total } }`. Errors are `{ "success": false, "error": { "type", "message" } }` with types: `invalid_input`, `unauthorized`, `forbidden_scope`, `not_found`, `conflict`, `insufficient_credits`, `payment_failed`, `usage_limit_reached`, `rate_limited`, `internal_error`, `challenge_required`, `signup_disabled`, `key_budget_exceeded`, `payment_required`, `purchase_limit_reached`.
 
 ## me
 
@@ -326,11 +326,11 @@ Response:
 }
 ```
 
-### Buy a credit pack with an agent payment token
+### Buy a credit pack (MPP, a payment token, or a checkout link)
 
 `POST /credits`
 
-Buys a credit pack and adds the credits to the team immediately, paid with a Stripe Shared Payment Token (spt_...) that the customer approved in their Link agent wallet. Packs: pack_10 ($10, 100 credits), pack_25 ($25, 275), pack_50 ($50, 600); active subscribers get more credits per pack at their plan rate. Request the token for the Faceless.so Stripe profile (profile_61UDMKC11wsLfeXaMA6UDMKCL0SQKAF3aHKCFz33IPL6) with a USD max_amount of at least the pack price. Tokens are single use: retrying with the same token never charges twice. A declined, expired or already used token returns 402 payment_failed. No payment token? Create a checkout link with POST /checkout-sessions (faceless_create_checkout_link) and give it to the person to pay.
+Buys a credit pack and adds the credits to the team immediately. Packs: pack_10 ($10, 100 credits), pack_25 ($25, 275), pack_50 ($50, 600); active subscribers get more credits per pack at their plan rate. Three ways to pay. (1) Machine Payments Protocol (MPP, https://mpp.dev): send { packId } with no paymentToken and the answer is 402 payment_required with a WWW-Authenticate: Payment challenge (method stripe, intent charge, a Shared Payment Token for the Faceless.so Stripe profile); pay it with any MPP client (e.g. link-cli mpp pay) and resend the same POST with Authorization: Payment <credential> and your API key in X-API-Key. The 201 carries a Payment-Receipt header. Over MCP the challenge is JSON-RPC error -32042 and the credential goes in params._meta["org.paymentauth/credential"]. (2) A Stripe Shared Payment Token (spt_...) that the customer approved in their Link agent wallet, as paymentToken, requested for profile_61UDMKC11wsLfeXaMA6UDMKCL0SQKAF3aHKCFz33IPL6 with a USD max_amount of at least the pack price. (3) No wallet: create a checkout link with POST /checkout-sessions (faceless_create_checkout_link, scope billing:write) and give it to the person to pay; the 402 names it too. Limits: a team's first API purchase is at most $50, and at most $100 a day (an unclaimed agent workspace $50) can be bought through the API (402 purchase_limit_reached). Tokens and credentials are single use: retrying with the same one never charges twice and still delivers the credits. A declined, expired or used token returns 402 payment_failed. Paying accepts the Faceless.so terms.
 
 - Scopes: `credits:write`
 - Credits: none (adds credits; charges the payment token the pack price in USD)
@@ -344,7 +344,7 @@ Body fields:
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | `packId` | `pack_10` \| `pack_25` \| `pack_50` | yes | Credit pack to buy: pack_10 ($10), pack_25 ($25) or pack_50 ($50) |
-| `paymentToken` | string | yes | Stripe Shared Payment Token granted to Faceless.so by the customer's agent wallet |
+| `paymentToken` | string | no | Stripe Shared Payment Token granted to Faceless.so by the customer's agent wallet. Leave it out to get the MPP payment challenge (402) instead |
 
 Example:
 
