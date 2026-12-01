@@ -124,7 +124,7 @@ Full flag-level detail: references/api-reference.md (or https://faceless.so/llms
 
 ```bash
 faceless videos create --script "Did you know the ocean has rivers of its own? ..." \
-  --voice-id EXAVITQu4vr4xnSDxMaL --model storyboard --json   # charges 20 credits, returns id
+  --voice-id EXAVITQu4vr4xnSDxMaL --model storyboard --json   # charges 20 credits for a short script, returns id
 faceless videos status <videoId> --json    # poll every 10-30s until status "completed"
 faceless videos render <videoId> --json    # returns renderId
 faceless renders get <renderId> --json     # poll every 5-15s until status "done", gives the MP4 url

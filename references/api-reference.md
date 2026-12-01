@@ -281,7 +281,7 @@ Response:
 
 `GET /credits`
 
-Returns the team's current credit balance and a paginated ledger of credit transactions (purchases, subscription grants, video spends, refunds). Video creation charges credits at creation time; rendering and publishing are free. Costs: storyboard 20 to 40 by length, motion_lite 60, motion_pro 120 credits per video.
+Returns the team's current credit balance and a paginated ledger of credit transactions (purchases, subscription grants, video spends, refunds). Video creation charges credits at creation time; rendering and publishing are free. Costs: storyboard 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s, motion_lite 60, motion_pro 120 credits per video.
 
 - Scopes: `credits:read`
 - Credits: none
@@ -330,7 +330,7 @@ Response:
 
 `POST /credits`
 
-Buys a credit pack and adds the credits to the team immediately. Packs: pack_10 ($10, 100 credits), pack_25 ($25, 275), pack_50 ($50, 600); active subscribers get more credits per pack at their plan rate. Three ways to pay. (1) Machine Payments Protocol (MPP, https://mpp.dev): send { packId } with no paymentToken and the answer is 402 payment_required with a WWW-Authenticate: Payment challenge (method stripe, intent charge, a Shared Payment Token for the Faceless.so Stripe profile); pay it with any MPP client (e.g. link-cli mpp pay) and resend the same POST with Authorization: Payment <credential> and your API key in X-API-Key. The 201 carries a Payment-Receipt header. Over MCP the challenge is JSON-RPC error -32042 and the credential goes in params._meta["org.paymentauth/credential"]. (2) A Stripe Shared Payment Token (spt_...) that the customer approved in their Link agent wallet, as paymentToken, requested for profile_61UDMKC11wsLfeXaMA6UDMKCL0SQKAF3aHKCFz33IPL6 with a USD max_amount of at least the pack price. (3) No wallet: create a checkout link with POST /checkout-sessions (faceless_create_checkout_link, scope billing:write) and give it to the person to pay; the 402 names it too. Limits: a team's first API purchase is at most $50, and at most $100 a day (an unclaimed agent workspace $50) can be bought through the API (402 purchase_limit_reached). Tokens and credentials are single use: retrying with the same one never charges twice and still delivers the credits. A declined, expired or used token returns 402 payment_failed. Paying accepts the Faceless.so terms.
+Buys a credit pack and adds the credits to the team immediately. Packs: pack_10 ($10, 100 credits), pack_25 ($25, 275), pack_50 ($50, 600); active subscribers get more credits per pack at their plan rate. Three ways to pay. (1) Machine Payments Protocol (MPP, https://mpp.dev): send { packId } with no paymentToken and the answer is 402 payment_required with a WWW-Authenticate: Payment challenge (method stripe, intent charge, a Shared Payment Token for the Faceless.so Stripe profile); pay it with any MPP client (e.g. npx @stripe/link-cli mpp pay; MPP's stripe method needs a Stripe Link wallet) and resend the same POST with Authorization: Payment <credential> and your API key in X-API-Key. The 201 carries a Payment-Receipt header. Over MCP the challenge is JSON-RPC error -32042 and the credential goes in params._meta["org.paymentauth/credential"]. (2) A Stripe Shared Payment Token (spt_...) that the customer approved in their Link agent wallet, as paymentToken, requested for profile_61UDMKC11wsLfeXaMA6UDMKCL0SQKAF3aHKCFz33IPL6 with a USD max_amount of at least the pack price. (3) No wallet: create a checkout link with POST /checkout-sessions (faceless_create_checkout_link, scope billing:write) and give it to the person to pay; the 402 names it too. Limits: a team's first API purchase is at most $50, and at most $100 a day (an unclaimed agent workspace $50) can be bought through the API (402 purchase_limit_reached). Tokens and credentials are single use: retrying with the same one never charges twice and still delivers the credits. A declined, expired or used token returns 402 payment_failed. Paying accepts the Faceless.so terms.
 
 - Scopes: `credits:write`
 - Credits: none (adds credits; charges the payment token the pack price in USD)
@@ -1749,7 +1749,7 @@ Response:
 Creates a series that automatically generates and posts a new faceless video on a schedule (a set-and-forget channel). Choose a content source and niche or custom prompt, a voice, style and posting cadence; each generated episode charges credits like a single video. The first episode starts generating right after creation. Use GET /series/{id}/episodes to track output, POST /series/{id}/generate to force the next episode now.
 
 - Scopes: `series:write`
-- Credits: none at creation; each generated episode charges its model's video cost (20 to 100 credits)
+- Credits: none at creation; each generated episode charges its model's video cost: 20 to 120 credits on the flat-priced models (storyboard by length, motion_lite, motion_pro), or per second on a Motion tier made in the app: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
 - Rate limit: 5 per 300s
 - Supports `Idempotency-Key` header
 - CLI: `faceless series create`
@@ -2025,7 +2025,7 @@ Response:
 Immediately generates the next episode of a series instead of waiting for its schedule. Charges the series' per-episode credit cost. The episode appears in GET /series/{id}/episodes; poll the created video's status like any other video.
 
 - Scopes: `series:write`
-- Credits: the series' per-episode video cost (20 to 100 credits depending on model)
+- Credits: the series' per-episode video cost: 20 to 120 credits on the flat-priced models (storyboard by length, motion_lite, motion_pro), or per second on a Motion tier made in the app: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
 - Rate limit: 5 per 300s
 - Supports `Idempotency-Key` header
 - CLI: `faceless series generate`
