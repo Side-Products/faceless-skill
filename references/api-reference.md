@@ -56,7 +56,7 @@ Response:
 
 `POST /agent/signup`
 
-Creates a Faceless workspace for an AI agent with no human and no browser, and returns an API key (fl_live_..., shown once) plus a claimUrl and a short claimCode for the agent's human. No authentication. The workspace starts with 0 credits: price a video, then buy credits (POST /credits answers with the payment options: MPP, a Stripe payment token, or a checkout link for a human). The key can read everything and create videos; it cannot spend money unless the body asks for credits:write in scopes or the human allows it when claiming, and it has a budget of 300 credits a day that the human can change. An unclaimed workspace that never buys credits expires 72 hours after signup. Abuse controls: at most 3 signups per network per 24 hours (429 rate_limited); a suspicious signup first gets 428 challenge_required with a one-line question, answered by sending the same POST again from the same network with challengeId and answer; a 503 signup_disabled means stop and ask your human, never try another URL. Never sign up again to get past a 401, a 402 or a budget: those are decisions, not obstacles.
+Creates a Faceless workspace for an AI agent with no human and no browser, and returns an API key (fl_live_..., shown once) plus a claimUrl and a short claimCode for the agent's human. No authentication. The workspace starts with 0 credits: price a video, then buy credits (POST /credits answers with the payment options: MPP, a Stripe payment token, or a checkout link for a human). The key can read everything, create videos, buy credit packs (credits:write: MPP or a Stripe payment token, at most $50 for the first API purchase and $50 a day while unclaimed), make checkout links for its human (billing:write: credit packs now, plans once the human claims the workspace) and make connect links so the human connects TikTok, YouTube or another account (accounts:write). It never gets series:write. It has a budget of 300 credits a day that the human can change. Claiming adds nothing the key needs: the human gets the dashboard, can untick purchases, change the budget, subscribe and make keys with more scopes. An unclaimed workspace that never buys credits expires 72 hours after signup. Abuse controls: at most 3 signups per network per 24 hours (429 rate_limited); a suspicious signup first gets 428 challenge_required with a one-line question, answered by sending the same POST again from the same network with challengeId and answer; a 503 signup_disabled means stop and ask your human, never try another URL. Never sign up again to get past a 401, a 402 or a budget: those are decisions, not obstacles.
 
 - Scopes: none (no API key needed)
 - Credits: none
@@ -477,7 +477,7 @@ Response:
 
 Prices one or more planned requests without making them: the credits each would charge (by the same price functions the real request charges with), a breakdown, the team's current balance and whether they would all succeed now, with the blockers (insufficient_credits, plan_required, plan_limit_reached, invalid_input) and the same next steps the failing request would answer with (a checkout link, the pay-with-token call). Nothing is created or charged. operation is createVideo, createAudioVideo, createSeries or generateSeriesEpisode; input is that operation's own request body (for generateSeriesEpisode, { id } of the series; for createAudioVideo, add durationSeconds for a recording over 90 seconds). A series also reports its recurring cost per episode and per week. The same answer comes from passing dryRun: true to those operations.
 
-- Scopes: any valid key
+- Scopes: any valid key (also works without a key, rate-limited per network)
 - Credits: none
 - Rate limit: 60 per 60s
 - CLI: `faceless estimate`
@@ -2573,7 +2573,7 @@ Response:
 
 Returns the text-to-speech voices available for narration, including the team's custom cloned voices and Recommended Studio Quality voices. Recommended ids are opaque: pass the returned id unchanged and Faceless will resolve the appropriate ElevenLabs model. Use a voice's id as voiceId in createVideo or voice in createSeries.
 
-- Scopes: `catalog:read`
+- Scopes: `catalog:read` (also works without a key, rate-limited per network)
 - Credits: none
 - CLI: `faceless voices`
 - MCP tool: `faceless_list_voices`
@@ -2619,7 +2619,7 @@ Response:
 
 Enumerates the option catalogs used by createVideo and createSeries: sources, styles, niches, languages, durations, models (with credit costs), captionThemes, music moods, background videos and example subreddits. Call without kind to list the available kinds; pass kind to get that catalog's items.
 
-- Scopes: `catalog:read`
+- Scopes: `catalog:read` (also works without a key, rate-limited per network)
 - Credits: none
 - CLI: `faceless options`
 - MCP tool: `faceless_list_options`

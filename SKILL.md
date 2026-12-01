@@ -24,7 +24,7 @@ Faceless.so turns a narration script into a finished faceless video: TTS voiceov
     - `FACELESS_API_KEY` environment variable already set, or `~/.faceless/config.json` exists: nothing to do
     - Otherwise run `faceless login`: it opens the Faceless consent screen in the user's browser (OAuth with PKCE) and stores the tokens. The user picks the team and the permissions; nothing to paste
     - If the user prefers a key, they create one at https://faceless.so/team (Team settings > Claude & API) and set it as `FACELESS_API_KEY`. Never ask the user to paste a key into the chat
-    - No account and no human to sign in: `faceless signup` opens a workspace for you (0 credits, a 300 credits a day key budget) and prints a claim link. Give the link to the user; never open it yourself. Never sign up again to get past a 401, 402 or a budget
+    - No account and no human to sign in: `faceless signup` opens a workspace for you (0 credits, a 300 credits a day key budget) and prints a claim link. The key can price, pay for credit packs (checkout links or a Link wallet), make videos and make connect links. Give the claim link to the user; never open it yourself. Never sign up again to get past a 401, 402 or a budget
 4. Verify: `faceless whoami`
 
 If npm is unavailable, fall back to the raw HTTP API (see the last section).
@@ -116,7 +116,7 @@ If npm is unavailable, fall back to the raw HTTP API (see the last section).
 | `faceless webhooks test` | Send a test event to a webhook endpoint | POST /webhooks/{id}/test |
 | `faceless webhooks redeliver` | Redeliver a webhook event | POST /webhooks/{id}/redeliver |
 
-Full flag-level detail: references/api-reference.md (or https://faceless.so/llms-full.txt).
+Full flag-level detail: https://faceless.so/developers/docs/reference.md (the same file ships in this skill's repo as `references/api-reference.md`).
 
 ## Common workflows
 
@@ -132,6 +132,22 @@ faceless posts publish --video-id <videoId> --platform youtube --title "Underwat
 ```
 
 Pick a voice with `faceless voices --json`; enumerate styles, niches, models and more with `faceless options --kind <kind> --json`.
+
+### "Pay with my card" and post to TikTok (an agent with a new workspace)
+
+```bash
+faceless estimate --operation createVideo --input '{"script":"...","voiceId":"EXAVITQu4vr4xnSDxMaL"}' --json   # no key needed
+faceless signup --name "TikTok agent" --json             # key + claim link; give the claim link to the user
+faceless checkout create --pack pack_10 --json           # a Stripe Checkout url: give it to the user to pay with a card
+faceless checkout get <sessionId> --wait --json          # until status "complete"
+faceless connect link --platform tiktok --json           # a one-hour url the user opens to connect TikTok
+faceless connect status <linkId> --json                  # until status "connected"
+faceless videos create --script "..." --voice-id EXAVITQu4vr4xnSDxMaL --wait --json
+faceless videos render <videoId> --wait --json
+faceless posts publish --video-id <videoId> --platform tiktok --title "..." --json
+```
+
+A person with a Stripe Link wallet can pay in-band instead: `POST /credits` answers an MPP challenge that `npx @stripe/link-cli mpp pay` settles.
 
 ### Automated series
 
@@ -157,13 +173,14 @@ Every platform in `--platforms` must have its post metadata set on the video fir
 
 ## Error handling
 
-Errors look like `{ "success": false, "error": { "type", "message" } }`.
+Errors look like `{ "success": false, "error": { "type", "message", "code"?, "actions"?, "docsUrl"? } }`. Follow `error.actions` first: each is a request you can make, or a link for the person (`humanRequired: true`). Full table: https://faceless.so/developers/docs/errors-and-rate-limits.md
 
-- `unauthorized` (401): re-run `faceless login` (or fix `FACELESS_API_KEY`)
-- `forbidden_scope` (403): the key lacks a scope; ask the user to create a key with the needed scopes at https://faceless.so/developers
-- `insufficient_credits` (402): tell the user to buy credits at https://faceless.so/credits
+- `unauthorized` (401): `code: missing_credentials` means no credential: run `faceless login` or `faceless signup`. `code: invalid_credentials` means the key or token is wrong, revoked or expired: fix `FACELESS_API_KEY` or re-run `faceless login`. Never sign up again to get past it
+- `forbidden_scope` (403): the key lacks a scope (`error.requiredScopes`). Ask the user to create a key with it at https://faceless.so/team (Team settings > Claude & API), or to approve it over OAuth
+- `insufficient_credits` (402): give the person `error.checkoutUrl` (a Stripe Checkout page they open without logging in), or `faceless checkout create --pack pack_10`. Never retry in a loop
+- `usage_limit_reached` (403): `code: plan_required` (automated series need a plan) or `plan_limit_reached`; the actions carry the upgrade link
 - `rate_limited` (429): respect the Retry-After header, wait and retry
-- `invalid_input` (400): fix the flags per references/api-reference.md
+- `invalid_input` (400): fix the flags per https://faceless.so/developers/docs/reference.md
 - `not_found` (404): the id is wrong or belongs to another team
 
 ## Raw HTTP fallback (no CLI)
