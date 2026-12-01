@@ -96,7 +96,21 @@ Response:
       "credits:read",
       "videos:read",
       "videos:write",
-      "catalog:read"
+      "series:read",
+      "posts:read",
+      "posts:write",
+      "accounts:read",
+      "assets:read",
+      "assets:write",
+      "analytics:read",
+      "catalog:read",
+      "ads:read",
+      "ads:write",
+      "webhooks:read",
+      "credits:write",
+      "billing:write",
+      "accounts:write",
+      "webhooks:write"
     ],
     "budget": {
       "limitCredits": 300,
@@ -2571,12 +2585,22 @@ Response:
 
 `GET /voices`
 
-Returns the text-to-speech voices available for narration, including the team's custom cloned voices and Recommended Studio Quality voices. Recommended ids are opaque: pass the returned id unchanged and Faceless will resolve the appropriate ElevenLabs model. Use a voice's id as voiceId in createVideo or voice in createSeries.
+Returns the text-to-speech voices available for narration, including the team's custom cloned voices and Recommended Studio Quality voices. Recommended ids are opaque: pass the returned id unchanged and Faceless will resolve the appropriate ElevenLabs model. Use a voice's id as voiceId in createVideo or voice in createSeries. About 700 voices: filter them with gender, accent, language or search. Over MCP a call with no filter and no limit returns the first 40 (pagination.total has the count).
 
 - Scopes: `catalog:read` (also works without a key, rate-limited per network)
 - Credits: none
 - CLI: `faceless voices`
 - MCP tool: `faceless_list_voices`
+
+Query parameters:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `gender` | string | no | female, male or neutral |
+| `accent` | string | no | e.g. american, british |
+| `language` | string | no | Language code, e.g. en, es |
+| `search` | string | no | Text in the name or description |
+| `limit` | integer | no | Max voices (default all; 40 over MCP) |
 
 Example:
 

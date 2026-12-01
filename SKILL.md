@@ -24,7 +24,7 @@ Faceless.so turns a narration script into a finished faceless video: TTS voiceov
     - `FACELESS_API_KEY` environment variable already set, or `~/.faceless/config.json` exists: nothing to do
     - Otherwise run `faceless login`: it opens the Faceless consent screen in the user's browser (OAuth with PKCE) and stores the tokens. The user picks the team and the permissions; nothing to paste
     - If the user prefers a key, they create one at https://faceless.so/team (Team settings > Claude & API) and set it as `FACELESS_API_KEY`. Never ask the user to paste a key into the chat
-    - No account and no human to sign in: `faceless signup` opens a workspace for you (0 credits, a 300 credits a day key budget) and prints a claim link. The key can price, pay for credit packs (checkout links or a Link wallet), make videos and make connect links. Give the claim link to the user; never open it yourself. Never sign up again to get past a 401, 402 or a budget
+    - No account and no human to sign in: `faceless signup` opens a workspace for you (0 credits, a 300 credits a day key budget) and prints a claim link. The key can price, pay for credit packs (checkout links or a Link wallet), make videos, make connect links and register webhooks. Give the claim link to the user; never open it yourself. Never sign up again to get past a 401, 402 or a budget
 4. Verify: `faceless whoami`
 
 If npm is unavailable, fall back to the raw HTTP API (see the last section).
@@ -140,7 +140,7 @@ faceless estimate --operation createVideo --input '{"script":"...","voiceId":"EX
 faceless signup --name "TikTok agent" --json             # key + claim link; give the claim link to the user
 faceless checkout create --pack pack_10 --json           # a Stripe Checkout url: give it to the user to pay with a card
 faceless checkout get <sessionId> --wait --json          # until status "complete"
-faceless connect link --platform tiktok --json           # a one-hour url the user opens to connect TikTok
+faceless connect link tiktok --json                      # a one-hour url the user opens to connect TikTok
 faceless connect status <linkId> --json                  # until status "connected"
 faceless videos create --script "..." --voice-id EXAVITQu4vr4xnSDxMaL --wait --json
 faceless videos render <videoId> --wait --json
