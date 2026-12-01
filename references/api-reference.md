@@ -565,7 +565,7 @@ Body fields:
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | `script` | string | yes | The full narration script the video is generated from |
-| `voiceId` | string | yes | TTS voice id for the narration. Full list: GET /voices |
+| `voiceId` | string | yes | TTS voice id for the narration. Pass a voice's id from GET /voices unchanged: bare (EXAVITQu4vr4xnSDxMaL, the model picked by language) or model-prefixed (eleven_v3:EXAVITQu4vr4xnSDxMaL, the same voice on Eleven v3). An id that is not a Faceless voice is refused with voice_not_found before anything is charged |
 | `model` | `storyboard` \| `motion_lite` \| `motion_pro` | no | Generation model: storyboard (20 credits under 60 s, 30 for 60-89 s, 40 from 90 s, static scenes), motion_lite (60, animated transitions), motion_pro (120, cinematic) |
 | `style` | string | no | Visual style for generated imagery. Full list: GET /options?kind=styles |
 | `language` | string | no | Script language, e.g. English. Full list: GET /options?kind=languages |
@@ -1777,7 +1777,7 @@ Body fields:
 | `source` | string | yes | Content source that scripts every episode, e.g. "Facts & stories", "Reddit post", "Custom prompt". Full list: GET /options?kind=sources |
 | `niche` | string | no | Content niche, e.g. scary stories, motivation. Full list: GET /options?kind=niches |
 | `customPrompt` | string | no | Custom topic prompt used instead of (or alongside) a niche |
-| `voice` | string | no | TTS voice id for narration. Full list: GET /voices. Not used where the video model voices the characters so the lips match: Character Vlog, Time-Traveller POV and Body Reacts (unless set to the narrator in the app), Fruit Drama, Micro Drama, Street Interview and Talent Show |
+| `voice` | string | no | TTS voice id for narration. Pass a voice's id from GET /voices unchanged, bare or model-prefixed (EXAVITQu4vr4xnSDxMaL or eleven_v3:EXAVITQu4vr4xnSDxMaL). Not used where the video model voices the characters so the lips match: Character Vlog, Time-Traveller POV and Body Reacts (unless set to the narrator in the app), Fruit Drama, Micro Drama, Street Interview and Talent Show |
 | `style` | string | no | Visual style for generated imagery. Full list: GET /options?kind=styles |
 | `language` | string | no | Video language, e.g. English. Omitted on create, it is the voice's own language when the voice is made for one language (a Spanish voice gives Spanish), else English. Full list: GET /options?kind=languages |
 | `duration` | `30` \| `60` \| `90` | no | Target episode length in seconds (30, 60 or 90) |
@@ -1938,7 +1938,7 @@ Body fields:
 | `source` | string | no | Content source that scripts every episode, e.g. "Facts & stories", "Reddit post", "Custom prompt". Full list: GET /options?kind=sources |
 | `niche` | string | no | Content niche, e.g. scary stories, motivation. Full list: GET /options?kind=niches |
 | `customPrompt` | string | no | Custom topic prompt used instead of (or alongside) a niche |
-| `voice` | string | no | TTS voice id for narration. Full list: GET /voices. Not used where the video model voices the characters so the lips match: Character Vlog, Time-Traveller POV and Body Reacts (unless set to the narrator in the app), Fruit Drama, Micro Drama, Street Interview and Talent Show |
+| `voice` | string | no | TTS voice id for narration. Pass a voice's id from GET /voices unchanged, bare or model-prefixed (EXAVITQu4vr4xnSDxMaL or eleven_v3:EXAVITQu4vr4xnSDxMaL). Not used where the video model voices the characters so the lips match: Character Vlog, Time-Traveller POV and Body Reacts (unless set to the narrator in the app), Fruit Drama, Micro Drama, Street Interview and Talent Show |
 | `style` | string | no | Visual style for generated imagery. Full list: GET /options?kind=styles |
 | `language` | string | no | Video language, e.g. English. Omitted on create, it is the voice's own language when the voice is made for one language (a Spanish voice gives Spanish), else English. Full list: GET /options?kind=languages |
 | `duration` | `30` \| `60` \| `90` | no | Target episode length in seconds (30, 60 or 90) |
@@ -2159,7 +2159,7 @@ Response:
 
 `POST /posts`
 
-Immediately publishes a rendered video to one connected platform (youtube, tiktok, instagram, x, facebook, linkedin or threads). The video must be rendered first (renderedVideoUrl present, or pass videoUrl explicitly) and the team must have that platform connected (GET /accounts). Every connected account gets a video once: publishing it again to an account that already has it answers 409 conflict unless allowRepost is true. For future-dated posting use POST /posts/schedule instead.
+Immediately publishes a rendered video to one connected platform (youtube, tiktok, instagram, x, facebook, linkedin or threads). The video must be rendered first (renderedVideoUrl present, or pass videoUrl explicitly) and the team must have that platform connected (GET /accounts). Every connected account gets a video once: publishing it again to an account that already has it answers 409 conflict unless allowRepost is true. Every video Faceless made is posted with the platform's own AI-generated label: TikTok is_aigc (shown as Creator labeled as AI-generated), YouTube's altered or synthetic content disclosure (containsSyntheticMedia) and Instagram's AI info label (is_ai_generated); nothing to send. For future-dated posting use POST /posts/schedule instead.
 
 - Scopes: `posts:write`
 - Credits: none
@@ -2180,6 +2180,8 @@ Body fields:
 | `madeForKids` | boolean | no | YouTube only: declare the video made for kids (COPPA). Omitted: the video's stored choice, else on for kids formats, else not sent |
 | `tiktokPrivacyLevel` | `PUBLIC_TO_EVERYONE` \| `MUTUAL_FOLLOW_FRIENDS` \| `SELF_ONLY` | no | TikTok only: who can see the post; defaults to PUBLIC_TO_EVERYONE (followers, on a private TikTok account) |
 | `tiktokAllowComments` | boolean | no | TikTok only: allow comments on the post; defaults to true. An account that has comments disabled in TikTok posts with them off |
+| `tiktokAllowDuet` | boolean | no | TikTok: allow Duets (default true). An account that has Duet disabled in TikTok posts with it off |
+| `tiktokAllowStitch` | boolean | no | TikTok: allow Stitches (default true). An account that has Stitch disabled in TikTok posts with it off |
 | `authId` | string | no | Specific connected account id when the team has several for the platform (from GET /accounts) |
 | `allowRepost` | boolean | no | Post it again even though this video is already on that channel or account. Without it, a repeat is refused with 409 conflict and nothing is posted |
 
@@ -2585,7 +2587,7 @@ Response:
 
 `GET /voices`
 
-Returns the text-to-speech voices available for narration, including the team's custom cloned voices and Recommended Studio Quality voices. Recommended ids are opaque: pass the returned id unchanged and Faceless will resolve the appropriate ElevenLabs model. Use a voice's id as voiceId in createVideo or voice in createSeries. About 700 voices: filter them with gender, accent, language or search. Over MCP a call with no filter and no limit returns the first 40 (pagination.total has the count).
+Returns the text-to-speech voices available for narration, including the team's custom cloned voices and Recommended Studio Quality voices. Use a voice's id, unchanged, as voiceId in createVideo or voice in createSeries. Ids come in one format with an optional model prefix: a bare ElevenLabs id (EXAVITQu4vr4xnSDxMaL, the model picked by the video's language) or the same voice on a chosen model (eleven_v3:EXAVITQu4vr4xnSDxMaL, eleven_v4:..., or eleven_quality:... for Recommended Studio Quality voices, where Faceless picks the model). baseVoiceId is the bare part. Both forms are accepted everywhere a voice is taken, and estimates and creates refuse an id that is not a Faceless voice (voice_not_found). About 700 voices: filter them with gender, accent, language or search. Over MCP a call with no filter and no limit returns the first 40 (pagination.total has the count).
 
 - Scopes: `catalog:read` (also works without a key, rate-limited per network)
 - Credits: none

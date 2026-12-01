@@ -131,7 +131,7 @@ faceless renders get <renderId> --json     # poll every 5-15s until status "done
 faceless posts publish --video-id <videoId> --platform youtube --title "Underwater rivers are real" --json
 ```
 
-Pick a voice with `faceless voices --json`; enumerate styles, niches, models and more with `faceless options --kind <kind> --json`.
+Pick a voice with `faceless voices --search <name> --json` and pass its `id` unchanged: bare (`EXAVITQu4vr4xnSDxMaL`) and model-prefixed (`eleven_v3:EXAVITQu4vr4xnSDxMaL`, the same voice on Eleven v3) both work, and an unknown id is refused (`voice_not_found`) before any charge. Enumerate styles, niches, models and more with `faceless options --kind <kind> --json`.
 
 ### "Pay with my card" and post to TikTok (an agent with a new workspace)
 
@@ -144,7 +144,7 @@ faceless connect link tiktok --json                      # a one-hour url the us
 faceless connect status <linkId> --json                  # until status "connected"
 faceless videos create --script "..." --voice-id EXAVITQu4vr4xnSDxMaL --wait --json
 faceless videos render <videoId> --wait --json
-faceless posts publish --video-id <videoId> --platform tiktok --title "..." --json
+faceless posts publish --video-id <videoId> --platform tiktok --title "..." --json   # labelled AI-generated on TikTok automatically
 ```
 
 A person with a Stripe Link wallet can pay in-band instead: `POST /credits` answers an MPP challenge that `npx @stripe/link-cli mpp pay` settles.
