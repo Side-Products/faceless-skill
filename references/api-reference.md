@@ -295,7 +295,7 @@ Response:
 
 `GET /credits`
 
-Returns the team's current credit balance and a paginated ledger of credit transactions (purchases, subscription grants, video spends, refunds). Video creation charges credits at creation time; rendering and publishing are free. Costs: storyboard 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s, motion_lite 60, motion_pro 120 credits per video.
+Returns the team's current credit balance and a paginated ledger of credit transactions (purchases, subscription grants, video spends, refunds). Video creation charges credits at creation time; rendering and publishing are free. Costs: storyboard 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s, motion_lite 60, motion_pro 120 credits per video up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s).
 
 - Scopes: `credits:read`
 - Credits: none
@@ -554,7 +554,7 @@ Response:
 Creates an AI faceless video from a finished narration script: TTS voiceover, AI-generated visuals per scene, captions and optional background music. Generation is asynchronous; the response returns the video id immediately. Poll GET /videos/{id}/status until status is completed, then call POST /videos/{id}/render to produce the final MP4. The team's picture rule (GET /video-defaults) applies to every picture without being repeated here, and the captions follow the team's default look unless captions is set. Credits are charged now, at creation, the same as in the app. A Storyboard video's length is read off the script, at about 2.5 words a second (the voiceover does not exist yet), so its price is known before you send it; the response's creditsUsed is the exact charge.
 
 - Scopes: `videos:write`
-- Credits: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s (storyboard), 60 (motion_lite) or 120 (motion_pro) per video, charged at creation
+- Credits: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s (storyboard), 60 (motion_lite) or 120 (motion_pro) per video up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s), charged at creation on the script's spoken length
 - Rate limit: 10 per 60s
 - Supports `Idempotency-Key` header
 - CLI: `faceless videos create`
@@ -566,7 +566,7 @@ Body fields:
 | --- | --- | --- | --- |
 | `script` | string | yes | The full narration script the video is generated from |
 | `voiceId` | string | yes | TTS voice id for the narration. Pass a voice's id from GET /voices unchanged: bare (EXAVITQu4vr4xnSDxMaL, the model picked by language) or model-prefixed (eleven_v3:EXAVITQu4vr4xnSDxMaL, the same voice on Eleven v3). An id that is not a Faceless voice is refused with voice_not_found before anything is charged |
-| `model` | `storyboard` \| `motion_lite` \| `motion_pro` | no | Generation model: storyboard (20 credits under 60 s, 30 for 60-89 s, 40 from 90 s, static scenes), motion_lite (60, animated transitions), motion_pro (120, cinematic) |
+| `model` | `storyboard` \| `motion_lite` \| `motion_pro` | no | Generation model: storyboard (20 credits under 60 s, 30 for 60-89 s, 40 from 90 s, static scenes), motion_lite (60, animated transitions), motion_pro (120, cinematic), those two prices up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s) |
 | `style` | string | no | Visual style for generated imagery. Full list: GET /options?kind=styles |
 | `language` | string | no | Script language, e.g. English. Full list: GET /options?kind=languages |
 | `name` | string | no | Project name; defaults to the start of the script |
@@ -1763,7 +1763,7 @@ Response:
 Creates a series that automatically generates and posts a new faceless video on a schedule (a set-and-forget channel). Choose a content source and niche or custom prompt, a voice, style and posting cadence; each generated episode charges credits like a single video. The first episode starts generating right after creation. Use GET /series/{id}/episodes to track output, POST /series/{id}/generate to force the next episode now.
 
 - Scopes: `series:write`
-- Credits: none at creation; each generated episode charges its model's video cost: 20 to 120 credits on the flat-priced models (storyboard by length, motion_lite, motion_pro), or per second on a Motion tier made in the app: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
+- Credits: none at creation; each generated episode charges its model's video cost: 20 to 120 credits on the API's models for an episode of up to 120 s (storyboard by length, motion_lite, motion_pro), or per second on a Motion tier made in the app: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
 - Rate limit: 5 per 300s
 - Supports `Idempotency-Key` header
 - CLI: `faceless series create`
@@ -2039,7 +2039,7 @@ Response:
 Immediately generates the next episode of a series instead of waiting for its schedule. Charges the series' per-episode credit cost. The episode appears in GET /series/{id}/episodes; poll the created video's status like any other video.
 
 - Scopes: `series:write`
-- Credits: the series' per-episode video cost: 20 to 120 credits on the flat-priced models (storyboard by length, motion_lite, motion_pro), or per second on a Motion tier made in the app: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
+- Credits: the series' per-episode video cost: 20 to 120 credits on the API's models for an episode of up to 120 s (storyboard by length, motion_lite, motion_pro), or per second on a Motion tier made in the app: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
 - Rate limit: 5 per 300s
 - Supports `Idempotency-Key` header
 - CLI: `faceless series generate`
