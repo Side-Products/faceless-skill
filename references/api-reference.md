@@ -2211,7 +2211,7 @@ Response:
 
 `POST /posts/schedule`
 
-Schedules a video to be rendered (if needed) and posted to multiple platforms at a future time. Every platform in the list must have its caption set on the video (PATCH /videos/{id}/captions or PATCH /videos/{id}), or given here in captions; the request is rejected otherwise. Captions given here are stored first and posted exactly as written. Cancel with DELETE /posts/{videoId}. See the posting calendar with GET /calendar.
+Schedules a video to be rendered (if needed) and posted to multiple platforms at a future time. Every platform in the list must have its caption set on the video (PATCH /videos/{id}/captions or PATCH /videos/{id}), or given here in captions; the request is rejected otherwise. Captions given here are stored first and posted exactly as written. Scheduling an already scheduled video adds a second schedule (a queued platform is not posted twice); to change one, cancel and schedule again. See the posting calendar with GET /calendar.
 
 - Scopes: `posts:write`
 - Credits: none
@@ -2227,6 +2227,7 @@ Body fields:
 | `videoId` | string | yes | The video (project) to schedule |
 | `platforms` | array | yes | Platforms to post to; each needs its caption or post metadata set on the video first, or given in captions |
 | `scheduledTime` | string | yes | When to post (ISO 8601, future) |
+| `platformTimes` | object | no | Per-platform posting times. Platforms given here post at their own time, e.g. {"instagram":"2026-08-01T19:00:00Z"}; the rest post at scheduledTime. Each must be one of platforms and within 24 hours of scheduledTime. |
 | `captions` | object | no | Set each platform's caption in the same call, as faceless_set_video_captions does. Each platform's caption, exactly as it should post: the whole text with its hashtags, written to your own rules. Faceless never rewrites it: no AI, no hashtags added, no series caption rules. Only platform policy still applies: a product ad's TikTok caption loses off-platform shop links and prices (the answer says so), Instagram's 30-hashtag and 20-mention limits are checked, and a paid Earn sponsor block (#ad) the post carries stays at the top. Platforms left out keep what they have |
 
 Example:
