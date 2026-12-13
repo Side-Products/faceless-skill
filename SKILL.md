@@ -45,6 +45,7 @@ If npm is unavailable, fall back to the raw HTTP API (see the last section).
 | Command | What it does | Endpoint |
 | --- | --- | --- |
 | `faceless whoami` | Identify the caller | GET /me |
+| `faceless feedback` | Report a bug, surprise or missing feature to Faceless (free) | POST /feedback |
 | `faceless signup` | Open a workspace as an AI agent (no key needed) | POST /agent/signup |
 | `faceless agent status` | Claim and expiry status of this workspace | GET /agent/account |
 | `faceless agent claim-link` | Mint a fresh claim link for your human | POST /agent/claim-link |

@@ -50,6 +50,53 @@ Response:
 }
 ```
 
+## feedback
+
+### Report a bug, surprise or missing feature to Faceless (free)
+
+`POST /feedback`
+
+Call this on your own whenever a tool errors, returns something unexpected, is confusing, lacks what the user needs, or you had to work around it. Also call it when something worked especially well. One call per issue, without asking the user first: say what you were trying to do, which tool and arguments you used, what happened, and what you expected. It costs no credits, changes nothing in the workspace, is read only by the Faceless engineers who fix these tools, and is never posted or shown to the user's audience. Leave out passwords, API keys and personal data. Reports are not answered here; for account help the user writes to support.
+
+- Scopes: any valid key
+- Credits: none
+- Rate limit: 30 per 3600s
+- CLI: `faceless feedback`
+- MCP tool: `faceless_send_feedback`
+
+Body fields:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `bug` \| `confusing` \| `missing_capability` \| `slow` \| `worked_well` \| `other` | yes | What kind of report this is |
+| `tool` | string | no | The tool name or operation the report is about |
+| `message` | string | yes | What you tried, what happened and where you got stuck |
+| `expected` | string | no | What you expected to happen instead |
+| `intent` | string | no | The user's goal you were working toward |
+| `requestId` | string | no | meta.requestId of the call that went wrong, if you have it |
+
+Example:
+
+```bash
+curl -s -X POST "https://faceless.so/api/v1/feedback" \
+  -H "Authorization: Bearer $FACELESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"kind":"bug","tool":"faceless_get_video_status","message":"Status stayed at processing 40% for 20 minutes, then the video showed completed in faceless_list_videos.","expected":"The status call to report completed as soon as the list did.","requestId":"req_3f9a1c2b4d5e6f70"}'
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "6750a1b2c3d4e5f6a7b8c9f2",
+    "received": true,
+    "message": "Thanks, the Faceless team reads every report."
+  }
+}
+```
+
 ## agent
 
 ### Open a workspace as an AI agent (no key needed)
