@@ -756,7 +756,7 @@ Response:
 
 `GET /videos`
 
-Returns a paginated list of the team's video projects, newest first, with generation status and the rendered MP4 URL when available.
+Returns a paginated list of the team's video projects, newest first, with generation status, model and the rendered MP4 URL when available. Filter by platform to list one kind of video.
 
 - Scopes: `videos:read`
 - Credits: none
@@ -770,6 +770,7 @@ Query parameters:
 | `page` | integer | no | Page number, starting at 1 |
 | `limit` | integer | no | Items per page (max 100) |
 | `archived` | boolean | no | Only archived videos when true |
+| `platform` | string | no | Only videos of this platform, e.g. tts (faceless videos), reddit-story, story-slides, canvas |
 
 Example:
 
@@ -2306,7 +2307,7 @@ Response:
 
 `POST /posts/post-now`
 
-Brings a scheduled video forward to now: every pending posting task of the video (and its render, if that is what is still waiting) moves to the current time and goes out within a minute or two, to every platform it was scheduled for. Works for videos scheduled with POST /posts/schedule and for series episodes waiting for their slot. It does not post a video that was never scheduled (use POST /posts), a video that still needs approval (409; approve it first), or an episode of a deleted series or of one paused for any reason but credits (409; resume the series first). Returns 400 when nothing is pending.
+Brings a scheduled video forward to now: every pending posting task of the video (and its render, if that is what is still waiting) moves to the current time and goes out within a minute or two, to every platform it was scheduled for. Works for videos scheduled with POST /posts/schedule and for series episodes waiting for their slot. It does not post a video that was never scheduled (use POST /posts), a video that still needs approval (409; approve it first), or an episode of a deleted series or of one paused for any reason but credits (409; resume the series first). Returns 400 when nothing is pending. A platform with no connected account is left out: its post keeps its scheduled time and is listed in notConnected (with a message saying so); when none of the video's platforms has a connected account nothing moves and it fails with code account_not_connected and connect-link next steps, as POST /posts does.
 
 - Scopes: `posts:write`
 - Credits: none
@@ -2341,7 +2342,11 @@ Response:
       "665f1b2a9c31a2b3c4d5ec01",
       "665f1b2a9c31a2b3c4d5ec02"
     ],
-    "scheduledTime": "2026-10-03T21:04:11.000Z"
+    "scheduledTime": "2026-10-03T21:04:11.000Z",
+    "notConnected": [
+      "tiktok"
+    ],
+    "message": "Rendering this video first, then posting to YouTube. TikTok isn't connected, so it won't post there until you connect it."
   }
 }
 ```
