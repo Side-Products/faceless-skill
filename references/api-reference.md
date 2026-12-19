@@ -3112,7 +3112,8 @@ Body fields:
 | `aspect` | `9:16` \| `16:9` \| `1:1` \| `4:5` \| `auto` | no | The finished video's shape. auto (default) keeps your video's own; 9:16 from landscape footage is cropped around your face |
 | `cutaways` | integer | no | How many AI cutaways. 0 keeps your face on screen throughout; omit to let the editor choose (priced at about one per 30 s of video) |
 | `motionCutaways` | boolean | no | Moving cutaways (short generated clips) instead of still pictures with a camera move. 14 credits each instead of 3 |
-| `music` | boolean | no | A quiet music bed under your voice. Off by default |
+| `music` | boolean | no | A quiet music bed under your voice: instrumental music the editor composes, or your own audio when you pass musicUrl. Off by default (on when you pass musicUrl); false means no music at all |
+| `musicUrl` | string | no | Your own background audio instead of ours (for example a voice-only nasheed): a public link to an MP3, WAV or M4A, up to 40 MB and 20 minutes (a Google Drive share link set to "Anyone with the link", a Dropbox link or a direct file URL). It plays quietly under your voice for the whole video (repeated if it is shorter) and is the only music the video carries. No extra charge |
 | `captions` | string | no | A caption theme for this video (GET /options?kind=captionThemes). Omit to use the team's caption style (GET /video-defaults) |
 | `imageUrls` | array | no | Pictures to use: your logo, client review screenshots to show as overlays. Public links, up to 15 MB each |
 
