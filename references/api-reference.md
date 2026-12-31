@@ -342,7 +342,7 @@ Response:
 
 `GET /credits`
 
-Returns the team's current credit balance and a paginated ledger of credit transactions (purchases, subscription grants, video spends, refunds). Video creation charges credits at creation time; rendering and publishing are free. Costs: storyboard 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s, motion_lite 60, motion_pro 120 credits per video up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s).
+Returns the team's current credit balance and a paginated ledger of credit transactions (purchases, subscription grants, video spends, refunds). Video creation charges credits at creation time; rendering and publishing are free. Costs: storyboard 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s; motion 2.5, motion_plus 3 and motion_max 12 credits a second, stock 15 credits a video.
 
 - Scopes: `credits:read`
 - Credits: none
@@ -372,9 +372,9 @@ Response:
     "balance": 340,
     "history": [
       {
-        "credits": -50,
+        "credits": -20,
         "type": "spending",
-        "description": "Faceless video (motion_lite)",
+        "description": "Faceless video (storyboard)",
         "createdAt": "2026-07-30T10:00:00.000Z"
       }
     ]
@@ -601,7 +601,7 @@ Response:
 Creates an AI faceless video from a finished narration script: TTS voiceover, AI-generated visuals per scene, captions and optional background music. Generation is asynchronous; the response returns the video id immediately. Poll GET /videos/{id}/status until status is completed, then call POST /videos/{id}/render to produce the final MP4. The team's picture rule (GET /video-defaults) applies to every picture without being repeated here, and the captions follow the team's default look unless captions is set. Credits are charged now, at creation, the same as in the app. A Storyboard video's length is read off the script, at about 2.5 words a second (the voiceover does not exist yet), so its price is known before you send it; the response's creditsUsed is the exact charge.
 
 - Scopes: `videos:write`
-- Credits: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s (storyboard), 60 (motion_lite) or 120 (motion_pro) per video up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s); motion 2.5, motion_plus 3 and motion_max 12 credits a second, stock 15 a video; charged at creation on the script's spoken length
+- Credits: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s (storyboard); motion 2.5, motion_plus 3 and motion_max 12 credits a second, stock 15 credits a video; charged at creation on the script's spoken length
 - Rate limit: 10 per 60s
 - Supports `Idempotency-Key` header
 - CLI: `faceless videos create`
@@ -613,7 +613,7 @@ Body fields:
 | --- | --- | --- | --- |
 | `script` | string | yes | The full narration script the video is generated from |
 | `voiceId` | string | yes | TTS voice id for the narration. Pass a voice's id from GET /voices unchanged: bare (EXAVITQu4vr4xnSDxMaL, the model picked by language) or model-prefixed (eleven_v3:EXAVITQu4vr4xnSDxMaL, the same voice on Eleven v3). An id that is not a Faceless voice is refused with voice_not_found before anything is charged |
-| `model` | `storyboard` \| `motion_lite` \| `motion_pro` \| `motion` \| `motion_plus` \| `motion_max` \| `stock` | no | Generation model. The app's tiers: storyboard (20 credits under 60 s, 30 for 60-89 s, 40 from 90 s, still images), motion 2.5, motion_plus 3 and motion_max 12 credits a second, stock 15 a video. motion, motion_plus and motion_max are real video scenes, priced on the script's spoken length (about 2.5 words a second), so a long script costs a lot: price it with POST /estimates first. stock is real stock footage. Older models: motion_lite (60) and motion_pro (120) up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s) |
+| `model` | `storyboard` \| `motion` \| `motion_plus` \| `motion_max` \| `stock` | no | Generation model. The app's tiers: storyboard (20 credits under 60 s, 30 for 60-89 s, 40 from 90 s, still images), motion 2.5, motion_plus 3 and motion_max 12 credits a second, stock 15 credits a video. motion, motion_plus and motion_max are real video scenes, priced on the script's spoken length (about 2.5 words a second), so a long script costs a lot: price it with POST /estimates first. stock is real stock footage |
 | `style` | string | no | Visual style for generated imagery. Full list: GET /options?kind=styles |
 | `language` | string | no | Script language, e.g. English. Full list: GET /options?kind=languages |
 | `name` | string | no | Project name; defaults to the start of the script |
@@ -701,7 +701,7 @@ Response:
 Creates an AI faceless video over a voiceover you recorded yourself: AI-generated visuals for every line, captions, and no AI voice. Pass a public link to the audio file; a Google Drive share link (set to "Anyone with the link") or a Dropbox link works as it is. Any common phone format (m4a, mp3, wav, ogg, webm) up to 10 minutes; it is levelled to narration loudness. The same art direction as POST /videos applies: style, masterStyle and globalNegativePrompt (a people ban, e.g. "people, hands, animals", keeps every frame free of them and each picture is checked). Pass the words you say as script so the captions spell them your way (recitation and names included). Music and sound effects follow the team's Video defaults unless set here, and so do the captions (style, size and weight; pass captions to choose for this video). The team's picture rule (GET /video-defaults) applies to every picture without being repeated here. To show your own pictures (screenshots, photos) at chosen moments, pass images: each at a time or at words said, as an overlay card or full screen; the rest stays generated visuals (placing pictures costs nothing extra). Generation is asynchronous; poll GET /videos/{id}/status (it also reports which pictures were placed), then POST /videos/{id}/render, then schedule as usual. Credits are charged now, at creation: up to 90 seconds the same as POST /videos; a longer recording costs the model's price for every started minute (Storyboard: 2 minutes 40 credits, 3 minutes 60, 10 minutes 200).
 
 - Scopes: `videos:write`
-- Credits: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s (storyboard), 60 (motion_lite) or 120 (motion_pro) per video up to 90 seconds; a longer recording (up to 10 minutes) costs that price for every started minute. Charged at creation
+- Credits: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s for a recording of up to 90 seconds; a longer one (up to 10 minutes) costs 20 credits for every started minute. Charged at creation
 - Rate limit: 10 per 60s
 - Supports `Idempotency-Key` header
 - CLI: `faceless videos from-audio`
@@ -712,7 +712,7 @@ Body fields:
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | `audioUrl` | string | yes | Public link to your recording: a Google Drive share link ("Anyone with the link"), a Dropbox link or a direct file URL. Up to 10 minutes (over 90 seconds is charged per started minute) |
-| `model` | `storyboard` \| `motion_lite` \| `motion_pro` | no | Generation model: storyboard (20 credits under 60 s, 30 for 60-89 s, 40 from 90 s, static scenes), motion_lite (60, animated transitions), motion_pro (120, cinematic) |
+| `model` | `storyboard` | no | Generation model: storyboard, still images (20 credits under 60 s, 30 for 60-89 s, 40 from 90 s) |
 | `style` | string | no | Visual style for generated imagery. Full list: GET /options?kind=styles |
 | `masterStyle` | string | no | Extra style directive applied to every generated scene, e.g. "Nature landscapes only: mountains, rivers, sky at sunrise" |
 | `globalNegativePrompt` | string | no | Things never to show in any scene, e.g. "people, faces, hands, animals, birds, insects, buildings, text" |
@@ -1906,7 +1906,7 @@ Response:
 Makes and posts a video on every posting day. Charges credits: the first episode is made right away, then one per slot. Price it with faceless_estimate. A series is a set-and-forget channel: choose a content source and niche or custom prompt, a voice, style and posting cadence, and every episode charges like a single video. dryRun: true or POST /estimates answers the price per episode and per week before anything is made, and the answer's cost repeats it. Language Learning needs languageLearning and AI Makeover Montage needs makeover, and neither needs a niche. A setting this tool does not know, or that the chosen format does not use, changes nothing and is named in meta.ignoredSettings, but a name close to a real one is refused before anything is charged. Use GET /series/{id}/episodes to track output, POST /series/{id}/generate to force the next episode now.
 
 - Scopes: `series:write`
-- Credits: none for the series itself; the first episode, made right after creation, and every later one charge their model's video cost: 20 to 120 credits on the API's models for an episode of up to 120 s on storyboard (by length), motion_lite or motion_pro, or per second on motion, motion_plus and motion_max: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
+- Credits: none for the series itself; the first episode, made right after creation, and every later one charge their model's video cost: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s on storyboard, 15 on stock, or per second on motion, motion_plus and motion_max: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
 - Rate limit: 5 per 300s
 - Supports `Idempotency-Key` header
 - CLI: `faceless series create`
@@ -1940,7 +1940,7 @@ Body fields:
 | `backgroundVideo` | string | no | Background gameplay/footage id. Full list: GET /options?kind=backgrounds |
 | `useRandomBackgroundVideo` | boolean | no | Pick a random background video per episode |
 | `layout` | string | no | Video layout variant |
-| `brollModel` | string | no | storyboard, motion, motion_plus, motion_max or stock. The generation model, which sets the price of every episode: storyboard is narrated still images priced by length; motion, motion_plus and motion_max are real video scenes priced by the second, cheapest first; stock is real stock clips at one flat price, for Facts & stories and Language Learning. The retired motion_lite (still the default when omitted on create) and motion_pro keep working. Formats with a price of their own (Reddit post, Story Slides, AI Makeover Montage and others) ignore it |
+| `brollModel` | string | no | storyboard, motion, motion_plus, motion_max or stock. The generation model, which sets the price of every episode: storyboard is narrated still images priced by length; motion, motion_plus and motion_max are real video scenes priced by the second, cheapest first; stock is real stock clips at one flat price, for Facts & stories and Language Learning. Omitted on create, a series starts on motion (Music Video and Nursery Rhymes on storyboard). Formats with a price of their own (Reddit post, Story Slides, AI Makeover Montage and others) ignore it |
 | `showEmojis` | boolean | no | Overlay emojis on captions |
 | `enableBackgroundMusic` | boolean | no | Mix background music under the narration |
 | `enableVoiceover` | boolean | no | Story Slides and News Slides only: an AI voice reads each slide, using `voice` (a default voice when omitted). Defaults to false (music only) |
@@ -1991,10 +1991,10 @@ Response:
     "source": "Facts & stories",
     "niche": "Ocean facts",
     "cost": {
-      "perEpisode": 60,
+      "perEpisode": 75,
       "episodesPerDay": 1,
       "episodesPerWeek": 7,
-      "perWeek": 420
+      "perWeek": 525
     },
     "createdAt": "2026-07-30T10:00:00.000Z"
   }
@@ -2118,7 +2118,7 @@ Body fields:
 | `backgroundVideo` | string | no | Background gameplay/footage id. Full list: GET /options?kind=backgrounds |
 | `useRandomBackgroundVideo` | boolean | no | Pick a random background video per episode |
 | `layout` | string | no | Video layout variant |
-| `brollModel` | string | no | storyboard, motion, motion_plus, motion_max or stock. The generation model, which sets the price of every episode: storyboard is narrated still images priced by length; motion, motion_plus and motion_max are real video scenes priced by the second, cheapest first; stock is real stock clips at one flat price, for Facts & stories and Language Learning. The retired motion_lite (still the default when omitted on create) and motion_pro keep working. Formats with a price of their own (Reddit post, Story Slides, AI Makeover Montage and others) ignore it |
+| `brollModel` | string | no | storyboard, motion, motion_plus, motion_max or stock. The generation model, which sets the price of every episode: storyboard is narrated still images priced by length; motion, motion_plus and motion_max are real video scenes priced by the second, cheapest first; stock is real stock clips at one flat price, for Facts & stories and Language Learning. Omitted on create, a series starts on motion (Music Video and Nursery Rhymes on storyboard). Formats with a price of their own (Reddit post, Story Slides, AI Makeover Montage and others) ignore it |
 | `showEmojis` | boolean | no | Overlay emojis on captions |
 | `enableBackgroundMusic` | boolean | no | Mix background music under the narration |
 | `enableVoiceover` | boolean | no | Story Slides and News Slides only: an AI voice reads each slide, using `voice` (a default voice when omitted). Defaults to false (music only) |
@@ -2170,10 +2170,10 @@ Response:
     "name": "Deep sea facts",
     "autoPostTime": "09:00",
     "cost": {
-      "perEpisode": 60,
+      "perEpisode": 75,
       "episodesPerDay": 1,
       "episodesPerWeek": 7,
-      "perWeek": 420
+      "perWeek": 525
     },
     "paused": false
   }
@@ -2216,7 +2216,7 @@ Response:
 Immediately generates the next episode of a series instead of waiting for its schedule. Charges the series' per-episode credit cost. The episode appears in GET /series/{id}/episodes; poll the created video's status like any other video.
 
 - Scopes: `series:write`
-- Credits: the series' per-episode video cost: 20 to 120 credits on the API's models for an episode of up to 120 s on storyboard (by length), motion_lite or motion_pro, or per second on motion, motion_plus and motion_max: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
+- Credits: the series' per-episode video cost: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s on storyboard, 15 on stock, or per second on motion, motion_plus and motion_max: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
 - Rate limit: 5 per 300s
 - Supports `Idempotency-Key` header
 - CLI: `faceless series generate`
