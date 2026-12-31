@@ -18,7 +18,7 @@ If `accounts` is empty, stop and tell the user to connect an account at https://
 ```bash
 faceless videos create --script "Did you know the ocean has lakes and rivers of its own? ..." \
   --voice-id EXAVITQu4vr4xnSDxMaL --model storyboard --json
-# charges credits now: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s (storyboard), 60 (motion_lite) or 120 (motion_pro) per video up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s), charged at creation on the script's spoken length
+# charges credits now: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s (storyboard), 60 (motion_lite) or 120 (motion_pro) per video up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s); motion 2.5, motion_plus 3 and motion_max 12 credits a second, stock 15 a video; charged at creation on the script's spoken length
 
 faceless videos status <videoId> --json   # poll every 10-30s until status "completed"
 faceless videos render <videoId> --json   # returns renderId
@@ -28,6 +28,19 @@ faceless posts publish --video-id <videoId> --platform youtube \
 ```
 
 A failed generation shows up in `videos status` as status "failed" with errorMessages; do not keep polling past a terminal state.
+
+### Remake it, or change its voice
+
+```bash
+faceless estimate --operation regenerateVideo --input '{"id":"<videoId>"}' --json   # the price, and which remakes it offers
+faceless videos regenerate <videoId> --max-credits 0 --json      # only if it is free (a video's first remake is)
+faceless videos regenerate <videoId> --mode shots --shots 2,5 --json   # Motion videos: only these shots, first remake only
+faceless videos change-voice <videoId> --voice-id <voiceId> --json     # 4 credits
+faceless videos change-voice <videoId> --script "the edited script" --json   # same voice, free
+faceless videos status <videoId> --json   # until "completed" (a voice change: until voice.status is "done"), then render again
+```
+
+Every remake after the first costs the model's price again. Tell the user the price before you spend it.
 
 ## 3. Schedule one video across platforms
 

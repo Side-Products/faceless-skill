@@ -536,7 +536,7 @@ Response:
 
 `POST /estimates`
 
-Prices one or more planned requests without making them: the credits each would charge (by the same price functions the real request charges with), a breakdown, the team's current balance and whether they would all succeed now, with the blockers (insufficient_credits, plan_required, plan_limit_reached, invalid_input) and the same next steps the failing request would answer with (a checkout link, the pay-with-token call). Nothing is created or charged. operation is createVideo, createAudioVideo, createSeries or generateSeriesEpisode; input is that operation's own request body (for generateSeriesEpisode, { id } of the series; for createAudioVideo, add durationSeconds for a recording over 90 seconds). A series also reports its recurring cost per episode and per week. The same answer comes from passing dryRun: true to those operations.
+Prices one or more planned requests without making them: the credits each would charge (by the same price functions the real request charges with), a breakdown, the team's current balance and whether they would all succeed now, with the blockers (insufficient_credits, plan_required, plan_limit_reached, not_available, key_budget_exceeded, invalid_input) and the same next steps the failing request would answer with (a checkout link, the pay-with-token call). Nothing is created or charged. operation is createVideo, createAudioVideo, createSeries, generateSeriesEpisode, regenerateVideo or changeVideoVoice; input is that operation's own request body, plus id for the ones on a series or a video (for createAudioVideo, add durationSeconds for a recording over 90 seconds). regenerateVideo also returns choices: which remakes this video offers, each one's price, why one is not offered, and the shots that can be remade on their own. A series also reports its recurring cost per episode and per week. The same answer comes from passing dryRun: true to those operations.
 
 - Scopes: any valid key (also works without a key, rate-limited per network)
 - Credits: none
@@ -601,7 +601,7 @@ Response:
 Creates an AI faceless video from a finished narration script: TTS voiceover, AI-generated visuals per scene, captions and optional background music. Generation is asynchronous; the response returns the video id immediately. Poll GET /videos/{id}/status until status is completed, then call POST /videos/{id}/render to produce the final MP4. The team's picture rule (GET /video-defaults) applies to every picture without being repeated here, and the captions follow the team's default look unless captions is set. Credits are charged now, at creation, the same as in the app. A Storyboard video's length is read off the script, at about 2.5 words a second (the voiceover does not exist yet), so its price is known before you send it; the response's creditsUsed is the exact charge.
 
 - Scopes: `videos:write`
-- Credits: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s (storyboard), 60 (motion_lite) or 120 (motion_pro) per video up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s), charged at creation on the script's spoken length
+- Credits: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s (storyboard), 60 (motion_lite) or 120 (motion_pro) per video up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s); motion 2.5, motion_plus 3 and motion_max 12 credits a second, stock 15 a video; charged at creation on the script's spoken length
 - Rate limit: 10 per 60s
 - Supports `Idempotency-Key` header
 - CLI: `faceless videos create`
@@ -613,7 +613,7 @@ Body fields:
 | --- | --- | --- | --- |
 | `script` | string | yes | The full narration script the video is generated from |
 | `voiceId` | string | yes | TTS voice id for the narration. Pass a voice's id from GET /voices unchanged: bare (EXAVITQu4vr4xnSDxMaL, the model picked by language) or model-prefixed (eleven_v3:EXAVITQu4vr4xnSDxMaL, the same voice on Eleven v3). An id that is not a Faceless voice is refused with voice_not_found before anything is charged |
-| `model` | `storyboard` \| `motion_lite` \| `motion_pro` | no | Generation model: storyboard (20 credits under 60 s, 30 for 60-89 s, 40 from 90 s, static scenes), motion_lite (60, animated transitions), motion_pro (120, cinematic), those two prices up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s) |
+| `model` | `storyboard` \| `motion_lite` \| `motion_pro` \| `motion` \| `motion_plus` \| `motion_max` \| `stock` | no | Generation model. The app's tiers: storyboard (20 credits under 60 s, 30 for 60-89 s, 40 from 90 s, still images), motion 2.5, motion_plus 3 and motion_max 12 credits a second, stock 15 a video. motion, motion_plus and motion_max are real video scenes, priced on the script's spoken length (about 2.5 words a second), so a long script costs a lot: price it with POST /estimates first. stock is real stock footage. Older models: motion_lite (60) and motion_pro (120) up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s) |
 | `style` | string | no | Visual style for generated imagery. Full list: GET /options?kind=styles |
 | `language` | string | no | Script language, e.g. English. Full list: GET /options?kind=languages |
 | `name` | string | no | Project name; defaults to the start of the script |
@@ -1403,6 +1403,101 @@ Response:
 }
 ```
 
+### Remake a finished video
+
+`POST /videos/{id}/regenerate`
+
+Makes a finished video again in place, the website's Regenerate. The first remake is free. It is one per video, shared with the website, and given back when the remake fails; every later one charges the model's price for the video's length again (new_story: one episode of its series). mode same_script keeps the script and makes a new voice take and new visuals; new_story writes a new script first (series episodes that have not posted yet; idea sets the topic); shots remakes only the shots you name and keeps the rest (Motion videos, only as the free first remake). Price it first with POST /estimates (operation regenerateVideo, input { id, mode }) or dryRun: true: the answer lists which choices this video offers, their prices and the shots that can be remade. A choice the video does not offer is refused before anything is charged, never swapped for another. maxCredits refuses the call when it would cost more. The old video is replaced: poll GET /videos/{id}/status until completed (for shots, GET /videos/{id}/shots), then POST /videos/{id}/render. When a remake fails the old video comes back, the credits are refunded and the status shows remake.status failed.
+
+- Scopes: `videos:write`
+- Credits: 0 credits for a video's first remake (one per video, shared with the website), then the model's price for the video's length each time, the same as making it new. Refunded when the remake fails
+- Rate limit: 10 per 300s
+- Supports `Idempotency-Key` header
+- CLI: `faceless videos regenerate`
+- MCP tool: `faceless_regenerate_video`
+
+Body fields:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `mode` | `same_script` \| `new_story` \| `shots` | no | What to remake. same_script: everything, from the same script |
+| `idea` | string | no | new_story only: the topic. Left out: the series picks one |
+| `shots` | array | no | shots only: shot numbers from faceless_list_shots |
+| `maxCredits` | integer | no | Refuse if it costs more. 0 takes only a free remake (someone may have used it on the website since you priced it) |
+| `dryRun` | boolean | no | true: create nothing and charge nothing; answer 200 with what this request would cost, the balance and whether it would succeed (the same answer as POST /estimates) |
+
+Example:
+
+```bash
+curl -s -X POST "https://faceless.so/api/v1/videos/<id>/regenerate" \
+  -H "Authorization: Bearer $FACELESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"same_script","maxCredits":0}'
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "665f1b2a9c31a2b3c4d5e801",
+    "mode": "same_script",
+    "status": "processing",
+    "free": true,
+    "creditsCharged": 0,
+    "nextRemakeCredits": 20,
+    "statusUrl": "/api/v1/videos/665f1b2a9c31a2b3c4d5e801/status",
+    "message": "Remaking. Poll GET /videos/{id}/status (faceless_get_video_status) until completed, then render again."
+  }
+}
+```
+
+### Change a finished video's voice, or re-read its script
+
+`POST /videos/{id}/voice`
+
+Pass voiceId for a new voice (4 credits, free for the voice it already has, refunded when it fails), or script to have the edited script read in the same voice (free). Either way the captions are made again and the pictures, music and effects move onto the new take; nothing else changes. A series episode is re-read in its series' voice. An edited script can be up to half as long again as the video's own. The new voice is usually ready when the call answers (status done); a long one answers processing: poll GET /videos/{id}/status until voice.status is done. A re-read always answers processing. One change runs at a time per video. The old MP4 is dropped: POST /videos/{id}/render for the new one. An approved video needs a new approval.
+
+- Scopes: `videos:write`
+- Credits: 4 credits for a new voice (0 for the voice the video already has, or to re-read an edited script). Refunded when it fails
+- Rate limit: 10 per 300s
+- Supports `Idempotency-Key` header
+- CLI: `faceless videos change-voice`
+- MCP tool: `faceless_change_voice`
+
+Body fields:
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `voiceId` | string | no | The new voice's id from GET /voices, unchanged |
+| `emotion` | `off` \| `even` \| `wide` | no | With voiceId: off, even (natural) or wide (dramatic). Left out: as the video reads now |
+| `script` | string | no | The whole edited script, read in the same voice |
+| `dryRun` | boolean | no | true: create nothing and charge nothing; answer 200 with what this request would cost, the balance and whether it would succeed (the same answer as POST /estimates) |
+
+Example:
+
+```bash
+curl -s -X POST "https://faceless.so/api/v1/videos/<id>/voice" \
+  -H "Authorization: Bearer $FACELESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"voiceId":"EXAVITQu4vr4xnSDxMaL"}'
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "665f1b2a9c31a2b3c4d5e801",
+    "status": "done",
+    "unchanged": false,
+    "message": "The video has the new voice. Render it again for the new MP4."
+  }
+}
+```
+
 ### Clean the recorded voice of an Audio to Visuals video again
 
 `POST /videos/{id}/clean-audio`
@@ -1808,10 +1903,10 @@ Response:
 
 `POST /series`
 
-Creates a series that automatically generates and posts a new faceless video on a schedule (a set-and-forget channel). Choose a content source and niche or custom prompt, a voice, style and posting cadence; each generated episode charges credits like a single video. The first episode starts generating right after creation. Use GET /series/{id}/episodes to track output, POST /series/{id}/generate to force the next episode now.
+Makes and posts a video on every posting day. Charges credits: the first episode is made right away, then one per slot. Price it with faceless_estimate. A series is a set-and-forget channel: choose a content source and niche or custom prompt, a voice, style and posting cadence, and every episode charges like a single video. dryRun: true or POST /estimates answers the price per episode and per week before anything is made, and the answer's cost repeats it. Language Learning needs languageLearning and AI Makeover Montage needs makeover, and neither needs a niche. A setting this tool does not know, or that the chosen format does not use, changes nothing and is named in meta.ignoredSettings, but a name close to a real one is refused before anything is charged. Use GET /series/{id}/episodes to track output, POST /series/{id}/generate to force the next episode now.
 
 - Scopes: `series:write`
-- Credits: none at creation; each generated episode charges its model's video cost: 20 to 120 credits on the API's models for an episode of up to 120 s (storyboard by length, motion_lite, motion_pro), or per second on a Motion tier made in the app: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
+- Credits: none for the series itself; the first episode, made right after creation, and every later one charge their model's video cost: 20 to 120 credits on the API's models for an episode of up to 120 s on storyboard (by length), motion_lite or motion_pro, or per second on motion, motion_plus and motion_max: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
 - Rate limit: 5 per 300s
 - Supports `Idempotency-Key` header
 - CLI: `faceless series create`
@@ -1834,6 +1929,7 @@ Body fields:
 | `generateThumbnails` | boolean | no | Generate 3 AI thumbnail variants for every episode and auto-select the best. Free. Defaults to true. |
 | `thumbnailSettings` | object | no | Thumbnail generation options. Ignored when generateThumbnails is false. |
 | `autoPostTime` | string | no | Daily auto-post time "HH:mm" in the series timezone |
+| `extraPostTimes` | array | no | More posting times a day, each one more paid episode. "HH:mm" in the series timezone, up to 5 beside autoPostTime (6 episodes a day), at least 60 minutes apart, e.g. ["12:00","21:00"]. Every time is its own episode on every posting day and charges the full episode price, so two extra times triple the weekly spend: price it first with faceless_estimate (recurring.perWeek). The answer carries the new cost per week. Needs autoPostTime. [] or null goes back to one a day |
 | `postingDays` | array | no | Days of the week to post as numbers, 0 is Sunday and 6 is Saturday, e.g. [1,3] for Monday and Wednesday. Omit for every day |
 | `timezone` | string | no | IANA timezone for scheduling, e.g. America/New_York |
 | `platformPostTimes` | object | no | Post one platform at a different time of day, in the series timezone and on the same posting days, e.g. {"youtube":"09:05"}. Useful because YouTube's shared daily upload limit resets at midnight US Pacific. null clears it |
@@ -1844,7 +1940,7 @@ Body fields:
 | `backgroundVideo` | string | no | Background gameplay/footage id. Full list: GET /options?kind=backgrounds |
 | `useRandomBackgroundVideo` | boolean | no | Pick a random background video per episode |
 | `layout` | string | no | Video layout variant |
-| `brollModel` | string | no | Generation model for visuals: storyboard, motion_lite or motion_pro |
+| `brollModel` | string | no | storyboard, motion, motion_plus, motion_max or stock. The generation model, which sets the price of every episode: storyboard is narrated still images priced by length; motion, motion_plus and motion_max are real video scenes priced by the second, cheapest first; stock is real stock clips at one flat price, for Facts & stories and Language Learning. The retired motion_lite (still the default when omitted on create) and motion_pro keep working. Formats with a price of their own (Reddit post, Story Slides, AI Makeover Montage and others) ignore it |
 | `showEmojis` | boolean | no | Overlay emojis on captions |
 | `enableBackgroundMusic` | boolean | no | Mix background music under the narration |
 | `enableVoiceover` | boolean | no | Story Slides and News Slides only: an AI voice reads each slide, using `voice` (a default voice when omitted). Defaults to false (music only) |
@@ -1864,6 +1960,15 @@ Body fields:
 | `episodeTitleMode` | `unique` \| `series_numbered` | no | How episodes are titled when they post. "unique" (the default): every episode posts its own title. "series_numbered": every episode posts as "<seriesDisplayTitle> - Episode N" on YouTube, and every other platform's caption opens with that line above the episode's usual caption. N is the episode's place in a serial (Micro Drama) or the next number of the series, and never changes once an episode is made |
 | `seriesDisplayTitle` | string | no | The series title numbered episodes carry. Empty uses a serial's own story title, then the series name |
 | `episodeTitleSeparator` | `hyphen` \| `em_dash` \| `pipe` \| `colon` | no | What joins the series title and the episode number: hyphen ("Title - Episode 1", the default), em_dash, pipe ("Title | Episode 1") or colon ("Title: Episode 1") |
+| `masterStyle` | string | no | A style line every picture follows. E.g. "muted film colours, wide shots". Facts & stories, Music Video and Nursery Rhymes. "" clears it |
+| `globalNegativePrompt` | string | no | Things every picture avoids. E.g. "text, blood, crowds"; naming people keeps every picture free of them. Facts & stories, Music Video and Nursery Rhymes. "" clears it |
+| `peopleLook` | string | no | Who the people in the pictures are. E.g. "a Nigerian family in Lagos" or "a natural mix of ethnicities and nationalities". Facts & stories, Music Video and Nursery Rhymes. "" clears it |
+| `characters` | mixed | no | Your saved characters who star in every episode. By name or id: ["Mango"] seats them in the order of the format's parts (Facts & stories: main, also1, also2), and {"main":"Mango"} names the part. Characters are made at faceless.so/characters; an unknown name or part is refused with the ones there are. On update this replaces the stored cast; [] or null removes it |
+| `reviewBeforePosting` | `off` \| `first3` \| `every` | no | Which episodes wait for a person's approval before posting. "off" (the default): every episode posts on schedule. "first3": the first three wait, then the rest post on schedule. "every": nothing posts until a person approves it on faceless.so. Episodes are made and charged either way |
+| `approveBeforeMaking` | boolean | no | Each story waits for approval before it is made or charged. Facts & stories (the script) and Reddit post (the post) only; a person approves it on the series page. Default false |
+| `callToAction` | object | no | A call to action in the episodes, spoken or your own clip. For formats narrated from a script, such as Facts & stories; others ignore it. On update only the parts you send change; null removes it |
+| `languageLearning` | object | no | Needed when source is "Language Learning". The lessons: targetLanguage, targetVoice and an explaining voice are required, a niche is not. On update only the parts you send change |
+| `makeover` | object | no | Needed when source is "AI Makeover Montage". The photo is required, a niche is not. On update only the parts you send change |
 | `dryRun` | boolean | no | true: create nothing and charge nothing; answer 200 with what this request would cost, the balance and whether it would succeed (the same answer as POST /estimates) |
 
 Example:
@@ -1885,6 +1990,12 @@ Response:
     "name": "Deep sea facts",
     "source": "Facts & stories",
     "niche": "Ocean facts",
+    "cost": {
+      "perEpisode": 60,
+      "episodesPerDay": 1,
+      "episodesPerWeek": 7,
+      "perWeek": 420
+    },
     "createdAt": "2026-07-30T10:00:00.000Z"
   }
 }
@@ -1972,7 +2083,7 @@ Response:
 
 `PATCH /series/{id}`
 
-Updates any subset of a series' configuration (niche, voice, schedule, destinations, pause state and so on). Only the fields you send change; in destinationAccounts only the platforms you send change.
+Changes only the settings you send, as described in faceless_create_series. Free, but later episodes charge at the new price. In destinationAccounts, callToAction, languageLearning and makeover only the parts you send change. brollModel, duration, postingDays and extraPostTimes change what the series spends: the answer's cost carries the new price per episode and per week. The format (source) cannot change after creation. A setting that changes nothing (a name this tool does not know, source, one the series' format does not use) is named in meta.ignoredSettings.
 
 - Scopes: `series:write`
 - Credits: none
@@ -1996,6 +2107,7 @@ Body fields:
 | `generateThumbnails` | boolean | no | Generate 3 AI thumbnail variants for every episode and auto-select the best. Free. Defaults to true. |
 | `thumbnailSettings` | object | no | Thumbnail generation options. Ignored when generateThumbnails is false. |
 | `autoPostTime` | string | no | Daily auto-post time "HH:mm" in the series timezone |
+| `extraPostTimes` | array | no | More posting times a day, each one more paid episode. "HH:mm" in the series timezone, up to 5 beside autoPostTime (6 episodes a day), at least 60 minutes apart, e.g. ["12:00","21:00"]. Every time is its own episode on every posting day and charges the full episode price, so two extra times triple the weekly spend: price it first with faceless_estimate (recurring.perWeek). The answer carries the new cost per week. Needs autoPostTime. [] or null goes back to one a day |
 | `postingDays` | array | no | Days of the week to post as numbers, 0 is Sunday and 6 is Saturday, e.g. [1,3] for Monday and Wednesday. Omit for every day |
 | `timezone` | string | no | IANA timezone for scheduling, e.g. America/New_York |
 | `platformPostTimes` | object | no | Post one platform at a different time of day, in the series timezone and on the same posting days, e.g. {"youtube":"09:05"}. Useful because YouTube's shared daily upload limit resets at midnight US Pacific. null clears it |
@@ -2006,7 +2118,7 @@ Body fields:
 | `backgroundVideo` | string | no | Background gameplay/footage id. Full list: GET /options?kind=backgrounds |
 | `useRandomBackgroundVideo` | boolean | no | Pick a random background video per episode |
 | `layout` | string | no | Video layout variant |
-| `brollModel` | string | no | Generation model for visuals: storyboard, motion_lite or motion_pro |
+| `brollModel` | string | no | storyboard, motion, motion_plus, motion_max or stock. The generation model, which sets the price of every episode: storyboard is narrated still images priced by length; motion, motion_plus and motion_max are real video scenes priced by the second, cheapest first; stock is real stock clips at one flat price, for Facts & stories and Language Learning. The retired motion_lite (still the default when omitted on create) and motion_pro keep working. Formats with a price of their own (Reddit post, Story Slides, AI Makeover Montage and others) ignore it |
 | `showEmojis` | boolean | no | Overlay emojis on captions |
 | `enableBackgroundMusic` | boolean | no | Mix background music under the narration |
 | `enableVoiceover` | boolean | no | Story Slides and News Slides only: an AI voice reads each slide, using `voice` (a default voice when omitted). Defaults to false (music only) |
@@ -2026,6 +2138,15 @@ Body fields:
 | `episodeTitleMode` | `unique` \| `series_numbered` | no | How episodes are titled when they post. "unique" (the default): every episode posts its own title. "series_numbered": every episode posts as "<seriesDisplayTitle> - Episode N" on YouTube, and every other platform's caption opens with that line above the episode's usual caption. N is the episode's place in a serial (Micro Drama) or the next number of the series, and never changes once an episode is made |
 | `seriesDisplayTitle` | string | no | The series title numbered episodes carry. Empty uses a serial's own story title, then the series name |
 | `episodeTitleSeparator` | `hyphen` \| `em_dash` \| `pipe` \| `colon` | no | What joins the series title and the episode number: hyphen ("Title - Episode 1", the default), em_dash, pipe ("Title | Episode 1") or colon ("Title: Episode 1") |
+| `masterStyle` | string | no | A style line every picture follows. E.g. "muted film colours, wide shots". Facts & stories, Music Video and Nursery Rhymes. "" clears it |
+| `globalNegativePrompt` | string | no | Things every picture avoids. E.g. "text, blood, crowds"; naming people keeps every picture free of them. Facts & stories, Music Video and Nursery Rhymes. "" clears it |
+| `peopleLook` | string | no | Who the people in the pictures are. E.g. "a Nigerian family in Lagos" or "a natural mix of ethnicities and nationalities". Facts & stories, Music Video and Nursery Rhymes. "" clears it |
+| `characters` | mixed | no | Your saved characters who star in every episode. By name or id: ["Mango"] seats them in the order of the format's parts (Facts & stories: main, also1, also2), and {"main":"Mango"} names the part. Characters are made at faceless.so/characters; an unknown name or part is refused with the ones there are. On update this replaces the stored cast; [] or null removes it |
+| `reviewBeforePosting` | `off` \| `first3` \| `every` | no | Which episodes wait for a person's approval before posting. "off" (the default): every episode posts on schedule. "first3": the first three wait, then the rest post on schedule. "every": nothing posts until a person approves it on faceless.so. Episodes are made and charged either way |
+| `approveBeforeMaking` | boolean | no | Each story waits for approval before it is made or charged. Facts & stories (the script) and Reddit post (the post) only; a person approves it on the series page. Default false |
+| `callToAction` | object | no | A call to action in the episodes, spoken or your own clip. For formats narrated from a script, such as Facts & stories; others ignore it. On update only the parts you send change; null removes it |
+| `languageLearning` | object | no | Needed when source is "Language Learning". The lessons: targetLanguage, targetVoice and an explaining voice are required, a niche is not. On update only the parts you send change |
+| `makeover` | object | no | Needed when source is "AI Makeover Montage". The photo is required, a niche is not. On update only the parts you send change |
 | `paused` | boolean | no | Pause or resume automatic episode generation |
 | `seasonEndsOn` | string | no | Season end: the last day (YYYY-MM-DD, in the series timezone) a new episode is scheduled for. No episode is made or charged for a later slot, episodes already made still post, and after the last one posts the series pauses itself with seasonFinished true. null removes the season end |
 | `seasonFinale` | boolean | no | Whether the last episode before the season end is written as a season finale that resolves the story (default true). false keeps its usual ending (a serial keeps its cliffhanger, for a story that continues elsewhere); scheduling still stops after seasonEndsOn. Needs a season end (sent with seasonEndsOn or already set) |
@@ -2048,6 +2169,12 @@ Response:
     "id": "665f1b2a9c31a2b3c4d5e901",
     "name": "Deep sea facts",
     "autoPostTime": "09:00",
+    "cost": {
+      "perEpisode": 60,
+      "episodesPerDay": 1,
+      "episodesPerWeek": 7,
+      "perWeek": 420
+    },
     "paused": false
   }
 }
@@ -2089,7 +2216,7 @@ Response:
 Immediately generates the next episode of a series instead of waiting for its schedule. Charges the series' per-episode credit cost. The episode appears in GET /series/{id}/episodes; poll the created video's status like any other video.
 
 - Scopes: `series:write`
-- Credits: the series' per-episode video cost: 20 to 120 credits on the API's models for an episode of up to 120 s (storyboard by length, motion_lite, motion_pro), or per second on a Motion tier made in the app: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
+- Credits: the series' per-episode video cost: 20 to 120 credits on the API's models for an episode of up to 120 s on storyboard (by length), motion_lite or motion_pro, or per second on motion, motion_plus and motion_max: Motion 2.5 credits a second (150 for a one-minute episode), Motion Plus 3 and Motion Max 12 a second
 - Rate limit: 5 per 300s
 - Supports `Idempotency-Key` header
 - CLI: `faceless series generate`

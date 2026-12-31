@@ -10,6 +10,7 @@ Faceless.so turns a narration script into a finished faceless video: TTS voiceov
 ## When to use this skill
 
 - "Make a faceless video from this script" -> videos create, poll status, render, publish
+- "Make this video again" or "use another voice" -> estimate first, then videos regenerate or videos change-voice
 - "Post this to YouTube Shorts / TikTok" or "schedule it for Friday 6pm" -> posts publish or posts schedule
 - "Set up a channel that posts a scary story every day" -> series create
 - "Generate the next episode now" -> series generate
@@ -32,7 +33,7 @@ If npm is unavailable, fall back to the raw HTTP API (see the last section).
 ## Core concepts
 
 - A team owns credits, API keys and connected social accounts; every command runs in the key's team context (`faceless whoami` shows it).
-- Credits are charged at video creation time, by model: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s (storyboard), 60 (motion_lite) or 120 (motion_pro) per video up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s), charged at creation on the script's spoken length. A storyboard video's length is read off its script at about 2.5 words a second. Rendering and publishing are free.
+- Credits are charged at video creation time, by model: 20 credits under 60 s, 30 for 60-89 s, 40 from 90 s (storyboard), 60 (motion_lite) or 120 (motion_pro) per video up to 120 s; a longer motion_lite or motion_pro video costs 2.5 credits a second for its whole length (303 for 121 s); motion 2.5, motion_plus 3 and motion_max 12 credits a second, stock 15 a video; charged at creation on the script's spoken length. A storyboard video's length is read off its script at about 2.5 words a second. Rendering and publishing are free.
 - Videos generate asynchronously: `videos create` returns an id immediately; poll `videos status` until completed, then `videos render` and poll `renders get` for the MP4 URL.
 - Series are set-and-forget channels: they generate and auto-post a new episode on their schedule, charging the per-episode model cost each time.
 - Scheduling to a platform requires that platform's post metadata on the video first (`videos update`), and a connected account (`faceless accounts`).
@@ -70,6 +71,8 @@ If npm is unavailable, fall back to the raw HTTP API (see the last section).
 | `faceless videos place-images` | Place your own pictures in a video | POST /videos/{id}/images |
 | `faceless videos shots` | List a video's shots | GET /videos/{id}/shots |
 | `faceless videos redo-shot` | Redo one shot of a video | POST /videos/{id}/shots |
+| `faceless videos regenerate` | Remake a finished video | POST /videos/{id}/regenerate |
+| `faceless videos change-voice` | Change a finished video's voice, or re-read its script | POST /videos/{id}/voice |
 | `faceless videos clean-audio` | Clean the recorded voice of an Audio to Visuals video again | POST /videos/{id}/clean-audio |
 | `faceless videos frames` | See frames of a video's render | GET /videos/{id}/frames |
 | `faceless videos sound-report` | Hear what a video sounds like, item by item | GET /videos/{id}/sound-report |
@@ -177,7 +180,7 @@ Every platform in `--platforms` must have its post metadata set on the video fir
 Errors look like `{ "success": false, "error": { "type", "message", "code"?, "actions"?, "docsUrl"? } }`. Follow `error.actions` first: each is a request you can make, or a link for the person (`humanRequired: true`). Full table: https://faceless.so/developers/docs/errors-and-rate-limits.md
 
 - `unauthorized` (401): `code: missing_credentials` means no credential: run `faceless login` or `faceless signup`. `code: invalid_credentials` means the key or token is wrong, revoked or expired: fix `FACELESS_API_KEY` or re-run `faceless login`. Never sign up again to get past it
-- `forbidden_scope` (403): the key lacks a scope (`error.requiredScopes`). Ask the user to create a key with it at https://faceless.so/team (Team settings > Claude & API), or to approve it over OAuth
+- `forbidden_scope` (403): the key lacks a scope (`error.requiredScopes`). Ask the user to add it to this key at https://faceless.so/team?section=api (Team settings > Claude & API > Edit access; the key stays the same), or to approve it over OAuth
 - `insufficient_credits` (402): give the person `error.checkoutUrl` (a Stripe Checkout page they open without logging in), or `faceless checkout create --pack pack_10`. Never retry in a loop
 - `usage_limit_reached` (403): `code: plan_required` (automated series need a plan) or `plan_limit_reached`; the actions carry the upgrade link
 - `rate_limited` (429): respect the Retry-After header, wait and retry
