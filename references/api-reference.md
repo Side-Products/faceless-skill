@@ -654,7 +654,7 @@ Response:
 
 `POST /videos/captions`
 
-Creates a project from a video or audio URL you already have: transcribes it, adds styled captions and emojis, and makes it editable. Use this to caption existing footage, e.g. a video of you talking to the camera, rather than generate new AI visuals (for that, use POST /videos). Files up to 30 minutes long; it uses no credits. Processing is asynchronous; poll GET /videos/{id}/status.
+Creates a project from a video or audio URL you already have: transcribes it, adds styled captions and emojis, and makes it editable. Use this to caption existing footage, e.g. a video of you talking to the camera, rather than generate new AI visuals (for that, use POST /videos). Needs an active plan. Files up to 30 minutes long, 50 a day per team; it uses no credits. Processing is asynchronous; poll GET /videos/{id}/status.
 
 - Scopes: `videos:write`
 - Credits: none
@@ -1407,10 +1407,10 @@ Response:
 
 `POST /videos/{id}/regenerate`
 
-Makes a finished video again in place, the website's Regenerate. The first remake is free. It is one per video, shared with the website, and given back when the remake fails; every later one charges the model's price for the video's length again (new_story: one episode of its series). mode same_script keeps the script and makes a new voice take and new visuals; new_story writes a new script first (series episodes that have not posted yet; idea sets the topic); shots remakes only the shots you name and keeps the rest (Motion videos, only as the free first remake). Price it first with POST /estimates (operation regenerateVideo, input { id, mode }) or dryRun: true: the answer lists which choices this video offers, their prices and the shots that can be remade. A choice the video does not offer is refused before anything is charged, never swapped for another. maxCredits refuses the call when it would cost more. The old video is replaced: poll GET /videos/{id}/status until completed (for shots, GET /videos/{id}/shots), then POST /videos/{id}/render. When a remake fails the old video comes back, the credits are refunded and the status shows remake.status failed.
+Makes a finished video again in place, the website's Regenerate. The first remake is free. It is one per video, shared with the website, and given back when the remake fails (up to three times); when the series has moved to a dearer model or longer episodes since the video was made, the first one costs the difference. Every later one charges the model's price for the video's length again (new_story: one episode of its series). mode same_script keeps the script and makes a new voice take and new visuals; new_story writes a new script first (series episodes that have not posted yet; idea sets the topic); shots remakes only the shots you name and keeps the rest (Motion videos, only as the free first remake). Price it first with POST /estimates (operation regenerateVideo, input { id, mode }) or dryRun: true: the answer lists which choices this video offers, their prices and the shots that can be remade. A choice the video does not offer is refused before anything is charged, never swapped for another. maxCredits refuses the call when it would cost more. The old video is replaced: poll GET /videos/{id}/status until completed (for shots, GET /videos/{id}/shots), then POST /videos/{id}/render. When a remake fails the old video comes back, the credits are refunded and the status shows remake.status failed.
 
 - Scopes: `videos:write`
-- Credits: 0 credits for a video's first remake (one per video, shared with the website), then the model's price for the video's length each time, the same as making it new. Refunded when the remake fails
+- Credits: 0 credits for a video's first remake (one per video, shared with the website; the difference when its series has moved to a dearer model or longer episodes since), then the model's price for the video's length each time, the same as making it new. Refunded when the remake fails
 - Rate limit: 10 per 300s
 - Supports `Idempotency-Key` header
 - CLI: `faceless videos regenerate`
@@ -1457,7 +1457,7 @@ Response:
 
 `POST /videos/{id}/voice`
 
-Pass voiceId for a new voice (4 credits, free for the voice it already has, refunded when it fails), or script to have the edited script read in the same voice (free). Either way the captions are made again and the pictures, music and effects move onto the new take; nothing else changes. A series episode is re-read in its series' voice. An edited script can be up to half as long again as the video's own. The new voice is usually ready when the call answers (status done); a long one answers processing: poll GET /videos/{id}/status until voice.status is done. A re-read always answers processing. One change runs at a time per video. The old MP4 is dropped: POST /videos/{id}/render for the new one. An approved video needs a new approval.
+Pass voiceId for a new voice (4 credits, free for the voice it already has, refunded when it fails), or script to have the edited script read in the same voice (free). Either way the captions are made again and the pictures, music and effects move onto the new take; nothing else changes. A series episode is re-read in its series' voice. A new voice reads up to 10,000 characters. An edited script can be up to half as long again as the video's own. New voices and re-reads together: 20 a day per video, 30 per person. The new voice is usually ready when the call answers (status done); a long one answers processing: poll GET /videos/{id}/status until voice.status is done. A re-read always answers processing. One change runs at a time per video. The old MP4 is dropped: POST /videos/{id}/render for the new one. An approved video needs a new approval.
 
 - Scopes: `videos:write`
 - Credits: 4 credits for a new voice (0 for the voice the video already has, or to re-read an edited script). Refunded when it fails
